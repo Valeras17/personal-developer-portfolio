@@ -1,6 +1,6 @@
 # Project Specification — Personal Developer Portfolio
 
-> **Status:** Discovery & Documentation Refinement Complete (`grill-me` Q1–Q17 & `grill-with-docs` D1–D6 confirmed under V.A.L.E.R.A. Forge — ready for Post-Interview Phone Inventory Audit & Stage 8 Research)  
+> **Status:** Preparation Complete (`V.A.L.E.R.A. Forge` Complete: Discovery Q1–Q17, Domain Refinement D1–D6, Read-Only Phone Inventory, and Technical Selections S1–S5 Confirmed & Verified — Ready for Implementation)  
 > **Last Updated:** 2026-12-27  
 > **Decision Policy:** Items in Sections 1 and 5 are **Confirmed** by the project owner. Preliminary research and deferred technical choices remain clearly separated and are **never** treated as approved decisions until explicitly selected. Legacy requirements from [Developer Portfolio- promt (2).md](./Developer%20Portfolio-%20promt%20%282%29.md) are historical reference material only; all legacy Universal AI Development Toolkit instructions are excluded.
 
@@ -24,7 +24,13 @@ All three audience groups are in scope with the following priority order:
 
 ### 1.4. Production Infrastructure & Operations (Q2 — Confirmed)
 - **Primary Production Server:** The owner's **Realme GT Neo 3** smartphone (Android 14 / Realme UI 5.0, MediaTek Dimensity 8100 ARM64 `aarch64`, 12 GB RAM, 256 GB storage), connected to the internet, using Termux and compatible server technologies.
-- **Dedicated Server Role (Q2.1):** Fully dedicated home production server — not used as a daily personal phone; permanently located at home connected to Wi-Fi and power.
+- **Autonomous Production Server & Environment Boundary (Q2.1 & Autonomous Deployment Clarification):**
+  - The Realme GT Neo 3 is a **fully dedicated, autonomous home production server** — not used for everyday personal tasks; permanently located at home connected to Wi-Fi and power.
+  - The phone stores and runs the **complete production environment** natively using Termux packages and native processes: the full application, PostgreSQL 18 database, uploaded media (`Project Assets`, `Project Presentations`, `Supporting Documents`, `Primary CV`), local rotating logs, and all persistent application data.
+  - **Strict PC Independence:** Once deployed, the production server must operate **completely independently** of the Windows PC. The Windows PC is strictly a **development and build environment** (used to develop, test, build updates, and deploy artifacts) and must **never** be required for normal production operation.
+  - **No Docker Prerequisite:** Docker and Docker Compose are **not required** and must **not** be introduced as production dependencies or project prerequisites.
+  - **No External Runtime/Storage Dependencies:** Do **not** introduce any external database, hosting server, cloud runtime, or external storage dependency; Cloudflare Tunnel provides external access when internet connectivity is available, while the app must start and run cleanly without requiring external internet calls at boot.
+  - **PC-Independent Startup & Recovery:** Design startup and recovery (e.g., native Termux service/startup scripts and resilient PostgreSQL connection retry on boot) so the server can resume operation after a phone restart without requiring the Windows PC *(noting the Android 14 OS FBE unlock boundary for `Termux:Boot` where applicable)*.
 - **Root Policy (Q2.2 & Q17 Clarification):** **Non-root baseline; root optional in the future.** All core server functionality and services must run fully without root access — absence of root must **not** be an obstacle to implementation. If a safe, justified rooting path becomes available later, root may be used solely for optional operational enhancements (power/battery/process management).
 - **Public Network Exposure (Q2.3):** **Cloudflare Tunnel** (`cloudflared`) is the selected method for public access.
   - **Privacy Requirement:** Hiding the owner's home IP address from visitors is required.
@@ -63,12 +69,10 @@ All three audience groups are in scope with the following priority order:
   - **Images:** Screenshots, photographs, architecture diagrams, and other project visuals stored locally on the phone server and displayed directly on the website.
   - **Short Videos:** Support uploading short `MP4` / `WebM` videos, stored and served locally from the phone-hosted server, displayed via an embedded browser video player (HTTP Range support required), with strict per-file size limits and overall media storage quotas respecting free-tier bandwidth and phone storage constraints.
   - No download functionality is provided for `Project Asset` items.
-- **Project Presentations (Confirmed — Q6, Q16 & D3):**
-  - Modeled as a separate **`Project Presentation`** entity (`0..N` optional presentations per `Project`, inheriting parent `Publication Status`; multiple presentations are supported as an option, not required for every project).
-  - Each `Project Presentation` has its own title and an individual `allowDownload` flag (**default `false`**).
-  - **Server-Side Enforcement:** Download permission (`allowDownload`) must be enforced not only in the frontend UI, but also on the **server** (e.g., refusing download requests when `allowDownload` is `false` and honoring parent `Publication Status`).
-  - **Formats:** Support **PDF presentations** with standard in-browser viewing, plus **browser-friendly interactive presentations** if the selected format and implementation are confirmed during technical research.
-  - **Explicit Constraint:** Do **not** introduce heavy server-side document conversion (e.g., LibreOffice/PPTX conversion pipelines) just to support extra formats.
+- **Project Presentations (Confirmed — Q6, Q16, D3 & S2):**
+  - Modeled as a separate **`Project Presentation`** entity (`0..N` optional PDF presentations per `Project`, inheriting parent `Publication Status`; multiple presentations are supported as an option, not required for every project).
+  - **PDF-Only in v1 (S2 — Confirmed):** `Project Presentation` supports **PDF files only in v1**, displayed through standard browser PDF viewing. Do **not** implement `Reveal.js`, Markdown-based presentations, HTML presentation uploads, iframe-based interactive presentation rendering, or server-side presentation conversion in v1. Keep the architecture open to interactive formats in v2+, without introducing abstractions, dependencies, or implementation work for them now.
+  - **Individual `allowDownload` Semantics (Q16, D3 & S2):** Each `Project Presentation` has its own title and an individual `allowDownload` flag (**default `false`**), enforced on **both frontend and server** (and honoring parent `Publication Status`). Specifically, `allowDownload` controls downloading the **original uploaded PDF file**: when enabled (`true`), visitors may download the original PDF; when disabled (`false`), the PDF is available only through standard browser PDF viewing with no dedicated download action.
 - **Download Policy Summary (Confirmed — Q6, Q16 & D3):**
   - **No download buttons or direct download functionality** for **CVs**, **`Project Asset`** items (images, diagrams, videos), **`Supporting Document`** items, or other project materials (serve inline for in-browser viewing without download UI).
   - **`Project Presentation`** items default to view-only (`allowDownload = false`) and allow download only when explicitly enabled per presentation in CMS and verified server-side.
@@ -157,6 +161,44 @@ All three audience groups are in scope with the following priority order:
 - **Modular Monolith in v1:** Build v1 as a single cohesive application organized into clean internal domain modules (e.g., Public Catalog, Media Storage, Auth & Admin CMS, Contact Inbox, Built-In Analytics, Local Logging).
 - **No Microservices in v1:** None of the four legacy exploratory microservices (`AI Integration`, `Document Processing`, `Notification`, `Search`) are included in v1, keeping runtime overhead, memory usage, and operational complexity well-suited to the non-root Realme GT Neo 3 Termux environment and straightforward to migrate to a Linux server/mini-PC. Clean internal module boundaries preserve the option to extract an independent service in v2+ only if a real requirement justifies it.
 
+### 1.15. Approved Technology Stack & Runtime Model for v1 (S1 — Confirmed)
+- **Approved Core Stack (Option A):**
+  - **Runtime & Language:** Node.js `24` LTS + TypeScript (strict mode).
+  - **Backend & REST API:** Fastify `5` (single-process modular monolith; structured local rotating logging via Pino / `pino-roll` with secret redaction, Zod validation, `file-type` MIME validation, Node built-in `node:crypto` `scrypt` password hashing).
+  - **Public SSR & Interactive UI:** Astro `7` integrated into Fastify via the official **`@astrojs/node` middleware adapter** for public SSR pages (configured with `passthroughImageService()` so Astro never requires the native `sharp` binary in Termux production) + **React `19`** for interactive islands and the Admin CMS interface.
+  - **Database & ORM:** PostgreSQL `18` (running natively on Realme GT Neo 3 in production; any local PostgreSQL setup on the Windows development PC is a dev-only choice — Docker is **not** required) + **Drizzle ORM** with **`pg`** (pure JS/TS production runtime, zero native Rust binaries on Android ARM64).
+  - **Styling & Design System:** **Modern CSS, CSS Modules, and CSS-variable design tokens** (Tailwind CSS v4 must **not** be introduced as a mandatory dependency).
+  - **Animations:** **GSAP `3`** under its current free commercial-use license — select **only** the plugins genuinely required by the implemented design (with `gsap.matchMedia()` for responsive breakpoints and `prefers-reduced-motion`).
+  - **Project Presentations (S2 — Confirmed):** **PDF only in v1** via standard browser PDF viewing (no `Reveal.js`, no Markdown/HTML presentation uploads, no iframe-based interactive rendering, no custom PDF viewer, no server-side conversion; `allowDownload` controls downloading the original uploaded PDF file; no premature v2+ abstractions or dependencies).
+- **Mandatory Architectural Conditions (S1 & Autonomous Deployment Clarification):**
+  1. **Official Astro Integration:** Integrate Astro into Fastify strictly through the official `@astrojs/node` middleware adapter; avoid a custom integration layer unless a documented technical limitation requires one.
+  2. **Single-Process Modular Monolith:** Keep the entire application in **one Node.js production process** — no microservices and no second application server.
+  3. **Development/Build vs. Autonomous Production Boundary:** Building frontend/application assets on the Windows development machine is an implementation choice, **not** a runtime dependency. All required production output must be self-contained, deployable to, and autonomously executable on the Realme GT Neo 3 under native Termux without the PC and without Docker.
+  4. **Mandatory On-Device Production Run Verification:** Before implementation is considered complete, verify that the actual production build runs autonomously on the Realme GT Neo 3 under Termux without requiring incompatible native binaries on Android `arm64-v8a` (including avoiding native runtime image processors such as `sharp` via Astro's `passthroughImageService()`).
+  5. **Build-Time vs. Runtime Separation:** Explicitly distinguish build-time native dependencies (on Windows) from production runtime dependencies (on Termux); a native build dependency on Windows is not automatically a production compatibility blocker.
+  6. **No Mandatory Tailwind v4:** Stick to Modern CSS, CSS Modules, and design tokens.
+  7. **Lean GSAP Plugin Selection:** Include only the GSAP plugins actually needed by the design.
+  8. **Pinned & Compatibility-Verified Versions:** Pin and document exact dependency versions when preparing the implementation environment; never assume packages are compatible solely because individual versions are current.
+  9. **PC-Independent Recovery & Linux Portability Without Docker:** Startup/recovery scripts and environment configuration must allow the phone to resume autonomously after a restart without the PC, and allow future migration to a conventional Linux server or mini-PC using standard Node.js + PostgreSQL + Nginx tooling without requiring Docker.
+
+### 1.16. Approved Development-Time Agent Skills (S3 — Confirmed & Installed)
+- **Approved Option B (8 Additional Local Skills Installed in `.agents/skills/`):**
+  - `greensock/gsap-skills` (MIT): `gsap-core`, `gsap-scrolltrigger`, `gsap-plugins`, `gsap-performance`, `gsap-react` — used selectively for animation implementation and optimization.
+  - `addyosmani/web-quality-skills` (MIT): `web-quality-audit` — used selectively for accessibility, SEO, and performance reviews.
+  - `mattpocock/skills` (MIT): `tdd` (critical business logic and regression-sensitive behavior) and `code-review` (reviewing completed logical changes against specification and standards).
+- **Upstream Integrity & Runtime Boundary:** All upstream skill files and licenses are preserved unmodified (12 total local project skills alongside `grill-me`, `grilling`, `grill-with-docs`, `domain-modeling`, verified with zero naming conflicts). These skills are **development-time agent instructions only** and must never become production dependencies or require installation/execution on the Realme GT Neo 3 phone.
+
+### 1.17. Approved Development-Time Lifecycle Hook (S4 — Confirmed & Configured)
+- **Approved Option A (`PreToolUse` on `run_command` only):** Configured in [`.agents/hooks.json`](./.agents/hooks.json) backed by [`.agents/hooks/git-secret-guard.mjs`](./.agents/hooks/git-secret-guard.mjs) and documented in [`.agents/hooks/README.md`](./.agents/hooks/README.md).
+- **Protected Operations:** Blocks accidental `git push`, destructive `git reset --hard` and `git clean -fd` (including flag permutations), and staging recognized secret files (`.env*` except safe templates, private keys, credential/token data files) without rewriting commands and while preserving normal Git workflows (`git status`, `git diff`, `git log`, safe `git add`, local `git commit`, dry-run cleans).
+- **Explicit Exclusions & Boundary:** No `PostToolUse`, `PreInvocation`, or `Stop` hooks, and no post-edit typecheck/lint hooks. Strictly development-time on the Windows machine — never a production dependency or executed on the Realme GT Neo 3 phone.
+
+### 1.18. Approved MCP Servers, Plugins & Subagents (S5 — Confirmed)
+- **Approved Option A (No Additional Third-Party Plugins):** Do not install or connect additional third-party plugins at this stage.
+- **Active Development Tooling:** Use the existing **Context7 MCP** server, native Antigravity **`browser`** and **`research`** subagents, globally available `gemini-frontend-design` / `skill-auditor`, and the 12 approved local project Agent Skills.
+- **Deferred Optional Plugin:** Chrome DevTools Plugin may be reconsidered later when dedicated Lighthouse 13+ and performance-trace auditing becomes necessary.
+- **Production Boundary:** None of these development-time tools, plugins, or subagents are runtime dependencies on the Realme GT Neo 3 phone.
+
 ---
 
 ## 2. Preliminary Technical Research — Realme GT Neo 3 (Android 14 / Termux)
@@ -178,24 +220,39 @@ All three audience groups are in scope with the following priority order:
 - **Battery & 24/7 power:** Realme GT Neo 3 on Android 14 provides software *Smart/Wise Charging* rather than a native hardware Bypass Charging toggle; continuous 24/7 charging introduces long-term battery wear/swelling risks that must be managed physically (or via kernel charge-limit tools such as ACC if rooted).
 - **Bootloader unlock & root restrictions:** Unlocking the Realme GT Neo 3 bootloader on Android 14 (Realme UI 5.0) via Realme's Deep Testing app frequently fails on Global/EU/RU firmware builds (commonly restricted to CN/IN ROMs, where workarounds require risky firmware downgrade/region switching). Non-root Termux already supports Node.js, PostgreSQL, SQLite, Nginx (`>1024`), `cloudflared`, `termux-services`, and ADB-based Phantom Process Killer mitigation.
 
-### 2.2. Items for the Post-Interview Read-Only Phone Inventory Audit
-- Inventory of existing Termux packages, installed runtimes/tools (including prior Spring Boot and Cloudflare installations), running services, and relevant configuration paths.
-- Available storage capacity on the phone for setting concrete media and log-rotation quotas.
-- Exact `cloudflared` configuration style currently in use (without reinstalling or altering it).
-- *(Note: Per owner confirmation, Realme GT Neo 3 infrastructure stability has already been verified repeatedly — do **not** run performance benchmarks or stress tests.)*
+### 2.2. Verified Read-Only Phone Environment Inventory (Informational Only)
 
-### 2.3. Preliminary Agent Recommendations (NOT Approved)
-- Prefer Termux-native database engines (`PostgreSQL` or `SQLite`) over `proot-distro` MongoDB once stack selection begins.
+Completed read-only via ADB (`run-as com.termux`, without root access). **Strict constraints:** the phone infrastructure has already been thoroughly tested (including performance and load testing) — do **not** repeat infrastructure validation or performance tests, and do **not** install, update, remove, reconfigure, restart, or modify anything on the phone. Root is not required; existing Cloudflare Tunnel stays untouched.
+
+#### Device & Android Environment (Verified)
+- **Device / OS:** Realme GT Neo 3, Android 14
+- **CPU / SoC:** `arm64-v8a`, MediaTek Dimensity 8100
+- **Memory:** ~11.2 GiB RAM (~5.8 GiB available at inspection); ~7.5 GiB Swap (~5.6 GiB available)
+- **Storage (`df -h /data`):** 225 GB total, 50 GB used, **175 GB available**
+
+#### Verified Installed Termux Packages (`run-as com.termux`, Non-Root)
+- **Node.js:** `24.22.3` (`npm`: `12.2.2`)
+- **PostgreSQL:** `18.6-1`
+- **Nginx:** `1.31.8`
+- **Cloudflared:** `2026.11.0`
+- **Python:** `3.14.10`
+- **OpenJDK 21:** `21.0.13-2` | **OpenJDK 25:** `25.0.5-2` | **Maven:** `3.10.0`
+- **Git:** `2.56.1` | **OpenSSH:** `10.6p2` | **curl:** `8.23.0` | **Clang/LLVM:** `21.1.8-3`
+
+#### Execution & Process Observations (Non-Conclusive Environmental Notes)
+- Directly launched via ADB successfully: `node`, `python`, `java`, `git`, `nginx`, `psql`, `cloudflared`.
+- `npm` could not launch Node and `mvn` reported missing/incorrect `JAVA_HOME` in the direct ADB shell context — these are ADB-context `PATH`/`JAVA_HOME` limitations and do **not** indicate that `npm` or `mvn` are broken inside a normal Termux session.
+- A read-only process query for `nginx`, `postgres`, `cloudflared`, `node`, and `java` returned no matches — this is **inconclusive** regarding service availability and must **not** be interpreted as broken or stopped infrastructure.
 
 ---
 
-## 3. Open Technical Items (Post-Discovery & Post-Refinement Stages)
+## 3. Remaining Implementation-Stage Technical Items
 
-All v1 product requirements (Q1–Q17) and domain-modeling refinements (D1–D6, captured in [GLOSSARY.md](./GLOSSARY.md), [ADR 0001](./docs/adr/0001-realme-gt-neo-3-termux-primary-server.md), and [ADR 0002](./docs/adr/0002-view-only-media-and-native-browser-pdf.md)) are complete. The following technical items remain open for upcoming V.A.L.E.R.A. Forge stages:
+V.A.L.E.R.A. Forge preparation is complete: product requirements (**Q1–Q17**), domain model (**D1–D6**, [GLOSSARY.md](./GLOSSARY.md), [ADR 0001](./docs/adr/0001-realme-gt-neo-3-termux-primary-server.md), [ADR 0002](./docs/adr/0002-view-only-media-and-native-browser-pdf.md)), read-only Realme GT Neo 3 inventory (Section 2.2), and technical/environment selections (**S1–S5**) are all confirmed and verified. The following items will be handled during implementation:
 
-- **Post-Interview Read-Only Phone Environment Inventory Audit:** Next operational check — strictly read-only inventory of currently installed tools, packages, services, and configurations on Realme GT Neo 3 (no performance/load tests).
-- **Stage 8 — Capability Research & Tech Stack Selection:** Evaluate and propose Skills, libraries/frameworks (frontend, animation/GSAP, backend, Termux-native database), Hooks, Subagents, MCP/integrations, native platform capabilities, and browser-friendly interactive presentation format details.
-- **Free Permanent Hostname / Domain Option:** Optional future improvement; Cloudflare Tunnel runs without requiring a paid domain.
+- **Exact Dependency Pinning & Compatibility Check (S1 #8):** Pin exact compatible versions of Fastify 5, Astro 7 (`@astrojs/node` middleware), React 19, Drizzle ORM + `pg`, GSAP 3 (selected plugins only), Pino/`pino-roll`, Zod, and `file-type` during initial project scaffolding.
+- **On-Device Production Run Verification (S1 #4):** Verify that the actual compiled production build runs autonomously on the Realme GT Neo 3 under non-root Termux (Node 24 + PostgreSQL 18.6) with zero incompatible native Android `arm64-v8a` runtime binaries before v1 is considered complete.
+- **Optional Future Enhancement — Free Permanent Hostname / Domain:** Cloudflare Tunnel runs without requiring a paid domain; a free permanent hostname may be configured later via `PUBLIC_SITE_URL`.
 
 ---
 
@@ -209,7 +266,7 @@ Every portfolio item from [Developer Portfolio- promt (2).md](./Developer%20Port
 | Academic strict MERN / MongoDB requirement | **Dropped** (stack/DB selection open) | Q1 |
 | Public sections (Home, Projects + Details, About w/ Skills & Experience, Education, CV, Contact) | **Confirmed for v1** | Q5 |
 | Publications / Blog (CMS discrepancy) | **Excluded from v1** (possible v2+) | Q5 |
-| Images, short MP4/WebM videos, PDF & interactive presentations (no server-side conversion) | **Confirmed for v1** (strict quotas, inline viewing) | Q6, Q8 |
+| Images, short MP4/WebM videos, PDF presentations (no server-side conversion) | **Confirmed for v1** (strict quotas, inline viewing; PDF-only presentations in v1, interactive formats deferred to v2+) | Q6, Q8, S2 |
 | Downloadable CVs & project materials | **Revised:** view-only in browser (no download buttons); per-presentation toggle in CMS (default off) | Q6, Q8, Q16 |
 | Multi-CV Catalog | **Deferred to v2+** (single primary PDF CV in v1, extensible model) | Q7 |
 | Contact links & CMS Contact Messages inbox | **Confirmed for v1** (`Message Status`: `New`/`Read`/`Replied`/`Archived` + built-in local anti-spam; no external SMTP/CAPTCHA) | Q9, D5 |

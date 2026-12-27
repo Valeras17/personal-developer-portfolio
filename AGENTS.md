@@ -37,8 +37,9 @@ This file defines the project-wide rules governing how AI agents work in `person
 
 ## 4. Architecture & Infrastructure Boundaries
 
-- **Confirmed Primary Hosting Target:** The owner's Realme GT Neo 3 smartphone (Android 14 / Termux, dedicated non-root baseline with Cloudflare Tunnel) is the confirmed primary production server. Do not replace it with cloud hosting or a VPS; absence of root must not block implementation.
-- **Mandatory Portability:** Keep the architecture cleanly portable to a conventional Linux server or mini-PC without requiring a rewrite.
+- **Confirmed Autonomous Primary Hosting Target:** The owner's Realme GT Neo 3 smartphone (Android 14 / native Termux packages & processes, dedicated non-root baseline with Cloudflare Tunnel) is the confirmed autonomous production server storing and running the entire app, PostgreSQL 18 database, uploaded media/PDFs, and rotating logs independently of the Windows PC. Do not replace it with cloud hosting or a VPS; do not require root, Docker, or external databases/storage for production; absence of root must not block implementation.
+- **Dev/Build vs. Production Separation:** Treat the Windows PC strictly as a development and build environment (never a runtime dependency for production).
+- **Mandatory Portability:** Keep the architecture cleanly portable to a conventional Linux server or mini-PC using standard native tooling without requiring Docker or a rewrite.
 - **No Premature Lock-In:** Do not finalize stack, database, or directory scaffolding until discovery confirms requirements and technical recommendations are approved.
 - *(Code structure, linting, and architectural boundaries will be added here once the technology stack is approved.)*
 
@@ -68,11 +69,17 @@ This file defines the project-wide rules governing how AI agents work in `person
 - Review changes and run relevant verification checks after each completed logical task.
 - Use local Git commits as recoverable checkpoints once the repository is initialized.
 - **Never push to a remote repository** without explicit user authorization.
+- **Development-Time Safety Hook (`PreToolUse` on `run_command`):** Configured in [`.agents/hooks.json`](./.agents/hooks.json) ([`.agents/hooks/git-secret-guard.mjs`](./.agents/hooks/git-secret-guard.mjs), documented in [`.agents/hooks/README.md`](./.agents/hooks/README.md)). Mechanically blocks agent `git push`, `git reset --hard`, `git clean -fd`, and staging recognized secret files (`.env*`, private keys, credentials/tokens) without rewriting commands. Strictly development-time on the Windows PC — never deployed to or executed on the Realme GT Neo 3 server. For explicitly authorized pushes or destructive operations, the owner should run them directly in their own terminal (or temporarily set `"enabled": false` in `.agents/hooks.json`).
 
 ---
 
 ## 8. Skills & Tool Coordination
 
-- Project-local Agent Skills live in `.agents/skills/` (currently installed: `grill-me`, `grilling`, `grill-with-docs`, `domain-modeling`; tracked in `skills-lock.json`).
+- **Development-Time Only:** Project-local Agent Skills live in `.agents/skills/` (tracked in `skills-lock.json`) and are strictly development-time agent instructions on the Windows dev machine — never production dependencies and never installed or executed on the Realme GT Neo 3 server.
+- **Installed Project Skills (Original Upstream, Unmodified):**
+  - Discovery & Domain Modeling (`mattpocock/skills`): `grill-me`, `grilling`, `grill-with-docs`, `domain-modeling`.
+  - Animations (`greensock/gsap-skills`): `gsap-core`, `gsap-scrolltrigger`, `gsap-plugins`, `gsap-performance`, `gsap-react` — use selectively for GSAP animation implementation and optimization.
+  - Web Quality (`addyosmani/web-quality-skills`): `web-quality-audit` — use selectively for accessibility, SEO, and performance reviews.
+  - Engineering Discipline (`mattpocock/skills`): `tdd` (for critical business logic and regression-sensitive behavior) and `code-review` (for reviewing completed logical changes against `PROJECT_SPEC.md` and engineering standards).
+- **Global / Platform Tools:** Use globally available `gemini-frontend-design` (prioritizing Q13 space-inspired design direction where general guidelines differ), `skill-auditor`, and **Context7** alongside official documentation to verify library APIs and version compatibility rather than relying on stale model knowledge.
 - Keep specialized procedures inside their respective Skills — do not copy full Skill instructions into `AGENTS.md`.
-- Use **Context7** (when available and relevant) alongside official documentation to verify library APIs and version compatibility rather than relying on stale model knowledge.

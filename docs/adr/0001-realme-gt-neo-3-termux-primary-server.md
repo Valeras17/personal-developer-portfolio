@@ -1,6 +1,6 @@
 # Dedicated Non-Root Realme GT Neo 3 (Termux) as Primary Production Server
 
-The portfolio's primary production server is the **Owner**'s dedicated Realme GT Neo 3 smartphone (Android 14 / Termux) connected to home Wi-Fi and power, exposed to the internet through the existing Cloudflare Tunnel so the home IP address remains hidden without purchasing a paid domain. All core services must operate without root access (root remains optional for future power or system enhancements), logging stays local with rotation and size limits instead of using external backup or monitoring services in v1, and the application architecture must remain cleanly portable to a conventional Linux server or mini-PC without a rewrite.
+The portfolio's primary production server is the **Owner**'s dedicated, autonomous Realme GT Neo 3 smartphone (Android 14 / native Termux packages and processes) connected to home Wi-Fi and power, storing and running the complete production application, PostgreSQL database, uploaded media/PDFs, local rotating logs, and all persistent data independently of the Windows development PC. Public access is provided through the existing Cloudflare Tunnel (hiding the home IP address without purchasing a paid domain), all core services operate without root and without Docker or external database/storage dependencies, startup and recovery must allow resuming after a phone restart without the PC, and the application remains cleanly portable to a conventional Linux server or mini-PC without a rewrite.
 
 ## Considered Options
 
@@ -11,7 +11,8 @@ The portfolio's primary production server is the **Owner**'s dedicated Realme GT
 
 ## Consequences
 
-- Runtime components, databases, and process management selected in later stages must work natively in non-root Termux without depending on Docker on the phone.
+- Runtime components, databases, and process management must work natively in non-root Termux without requiring Docker, root, external databases/storage, or a running Windows PC.
+- The Windows PC is strictly a development and build environment; all deployed production artifacts must execute autonomously on the phone, and startup/recovery scripts must resume services after a phone restart without PC involvement.
 - Public base URLs must remain cleanly configurable via environment settings so free hostname options can be attached without requiring a paid domain.
-- Existing phone installations (including Cloudflare Tunnel) must be inventoried read-only before recommending any environment changes, without re-running unnecessary performance benchmarks on already-verified hardware.
-- Standard configuration and clean architectural boundaries remain mandatory so future migration to a Linux server or mini-PC requires no application rewrite.
+- Existing phone installations (including Cloudflare Tunnel) must remain untouched until changes are explicitly approved, without re-running unnecessary performance benchmarks on already-verified hardware.
+- Standard native configuration and clean architectural boundaries remain mandatory so future migration to a Linux server or mini-PC requires no Docker dependency and no application rewrite.

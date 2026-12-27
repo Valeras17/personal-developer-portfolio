@@ -33,7 +33,7 @@ A visual media item (screenshot, photograph, architecture diagram, or short `MP4
 _Avoid_: Media file, attachment, resource
 
 **Project Presentation**:
-An optional presentation attached to a **Project** (`0..N` per project, in PDF or an approved browser-friendly interactive format) with its own title, inherited **Publication Status**, and an individual `allowDownload` flag (default `false`, enforced on both client and server).
+An optional PDF presentation attached to a **Project** (`0..N` per project in v1) with its own title, inherited **Publication Status**, and an individual `allowDownload` flag (default `false`, enforced on both client and server) controlling whether visitors may download the original uploaded PDF file.
 _Avoid_: Deck, slide file, document
 
 **Experience Entry**:
