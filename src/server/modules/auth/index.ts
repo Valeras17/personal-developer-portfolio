@@ -1,5 +1,13 @@
 export { assertTrustedOrigin, evaluateCsrfOrigin, type CsrfCheckResult } from "./csrf.js";
 export { createRequireAuth, extractBearerToken, requireRoles } from "./guards.js";
+export {
+  CMS_PERMISSIONS,
+  getPermissionsForRoles,
+  hasPermission,
+  requirePermission,
+  ROLE_PERMISSIONS,
+  type CmsPermission,
+} from "./permissions.js";
 export { signAccessToken, verifyAccessToken, type JwtConfig, type VerifiedAccessToken } from "./jwt.js";
 export {
   assertArgon2idSupported,

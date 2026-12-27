@@ -1,7 +1,7 @@
 # Security & Authentication Architecture (`docs/security/AUTH_AND_SECURITY.md`)
 
 > **Last Updated:** 2026-12-28  
-> **Implementation Modules:** [src/server/modules/auth/](../../src/server/modules/auth/) · [src/server/modules/media/](../../src/server/modules/media/) · [src/server/cli/bootstrap-owner.ts](../../src/server/cli/bootstrap-owner.ts) · [drizzle/0001_add_auth_and_sessions.sql](../../drizzle/0001_add_auth_and_sessions.sql)  
+> **Implementation Modules:** [src/server/modules/auth/](../../src/server/modules/auth/) · [src/server/modules/media/](../../src/server/modules/media/) · [src/server/modules/cms/](../../src/server/modules/cms/) · [src/server/modules/contact/](../../src/server/modules/contact/) · [src/server/cli/bootstrap-owner.ts](../../src/server/cli/bootstrap-owner.ts) · [drizzle/0001_add_auth_and_sessions.sql](../../drizzle/0001_add_auth_and_sessions.sql)  
 > **Canonical References:** [PROJECT_SPEC.md](../../PROJECT_SPEC.md) · [GLOSSARY.md](../../GLOSSARY.md) · [MIGRATIONS.md](../database/MIGRATIONS.md) · [ADR 0001](../adr/0001-realme-gt-neo-3-termux-primary-server.md) · [ADR 0002](../adr/0002-view-only-media-and-native-browser-pdf.md)
 
 This document records the implemented authentication architecture, private media storage security controls, cryptographic parameters, session lifecycle, CSRF defenses, login rate limiting, `OWNER` bootstrap procedure, secret handling, and known operational security boundaries for `personal-developer-portfolio`.
@@ -45,11 +45,20 @@ The single-`OWNER` rule is enforced against concurrent transactions at three lay
 2. **Transaction-Scoped Advisory Lock:** `bootstrapOwnerAccount()` executes `SELECT pg_advisory_xact_lock(783412901)` before checking or inserting.
 3. **Exclusive Row Lock:** `SELECT name FROM roles WHERE name = 'OWNER' FOR UPDATE` serializes role assignment cleanly before creating a `users` row so a losing concurrent bootstrap fails cleanly without inserting an orphaned user.
 
-### Authorization Primitives & Open Questions
-- Client-supplied roles or permissions are **never** trusted.
+### Authoritative v1 Role Permission Matrix (`src/server/modules/auth/permissions.ts`)
+- Client-supplied roles or permissions are **never** trusted, and frontend UI visibility is strictly secondary to backend enforcement.
 - `createRequireAuth()` verifies the HS256 JWT and re-verifies in PostgreSQL that the user is active and still holds every role claimed in the JWT.
-- `requireRoles(allowedRoles)` enforces explicit server-side role checks on protected endpoints.
-- **Open Question (Unresolved Before Task 7):** While `OWNER` has full administrative authority, exact per-endpoint CMS permissions for `ADMIN`, `EDITOR`, and `VIEWER` are intentionally **not** invented in Task 4. They must be explicitly defined and approved by the owner before role-differentiated CMS routes are introduced.
+- `requirePermission(permission)` enforces server-side capabilities across all `/api/admin/*` CMS, media, and inbox routes:
+
+| Role | CMS Read (`cms:read`) | Create / Edit (`cms:write`) | Publish / Unpublish (`cms:publish`) | Delete Content (`cms:delete`) | Media Preview (`media:read`) | Upload / Manage Media (`media:write`) | Delete Media (`media:delete`) | Inbox Read (`inbox:read`) | Inbox Status (`inbox:write`) | Delete Messages (`inbox:delete`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`OWNER`** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| **`ADMIN`** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| **`EDITOR`** | Yes | Yes *(Drafts & edits only)* | **No (`403`)** | **No (`403`)** | Yes | Yes | **No (`403`)** | Yes | Yes | **No (`403`)** |
+| **`VIEWER`** | Yes | **No (`403`)** | **No (`403`)** | **No (`403`)** | Yes | **No (`403`)** | **No (`403`)** | Yes | **No (`403`)** | **No (`403`)** |
+
+- Attempting to create a `Project`, `Education Entry`, or `Experience Entry` with `publicationStatus: "published"`, or passing `publicationStatus` on `PATCH`, requires `cms:publish` (`403 Forbidden` for `EDITOR`).
+- Additional user management, account creation, and role-assignment UI remain deferred to v2+.
 
 ---
 
@@ -203,7 +212,7 @@ Implemented in [src/server/modules/media/](../../src/server/modules/media/) usin
 - **DB/Filesystem Consistency:**
   - Uploads insert DB metadata first inside a PostgreSQL transaction and promote `tmp/<uuid>.part` -> `<bucket>/<uuid>.<ext>` before `COMMIT`; any DB constraint error or filesystem commit failure rolls back cleanly without orphan files or rows.
   - `Primary CV` replacement unlinks the superseded disk file only **after** DB commit succeeds; `DELETE` operations execute DB delete + `deleteStoredFile()` inside one transaction so filesystem permission/safety failures roll back the DB delete cleanly.
-  - *Task 7 Implementation Note:* Because `projects` and `education_entries` use `ON DELETE CASCADE` for child media rows, Task 7 parent-record delete services must collect child `storageKey`s before deleting the parent row and unlink them after commit.
+  - **Cascading Parent Deletion (`src/server/modules/cms/service.ts`):** `deleteProject()` and `deleteEducationEntry()` acquire `pg_advisory_xact_lock(783412902)` (serializing against concurrent uploads), collect all associated child `storageKey`s (`project_assets` + `project_presentations`, or `supporting_documents`) inside the transaction before deleting the parent row, commit the DB transaction, and safely unlink every collected file from disk post-commit.
 
 ### Content Validation, Active-Content Blocking & EXIF Stripping
 - **Strict Format Allowlist:** Only `image/jpeg`, `image/png`, `image/webp`, `video/mp4`, `video/webm`, and `application/pdf` are permitted. `SVG`, `HTML`, `XML`, `JavaScript`, `GIF`, Office documents, and unknown binaries are rejected (`415`).
@@ -211,9 +220,11 @@ Implemented in [src/server/modules/media/](../../src/server/modules/media/) usin
 - **Lossless Raster Image Metadata Stripping ([sanitize-image.ts](../../src/server/modules/media/sanitize-image.ts)):** Pure-JS structural framing validates JPEG, PNG, and WebP containers, extracts `width`/`height`, removes trailing appended bytes after `IEND`/RIFF end, and losslessly strips `APP1` (EXIF/XMP), `APP12`, `APP13` (IPTC), `COM` from JPEG, `eXIf`/`tEXt`/`zTXt`/`iTXt`/`tIME` from PNG, and `EXIF`/`XMP ` from WebP (clearing `VP8X` flags and updating RIFF length) without native `sharp` binaries.
 - **PDF Safety Checks:** Requires byte-0 `%PDF-1.x`/`%PDF-2.x` header, trailing `%%EOF` marker, and rejects active `/JavaScript`, `/JS`, and `/Launch` tokens (including PDF `#XX` hex-escaped names such as `/J#61vaScript`).
 
-### Access Control, Viewing Policy & Streaming Headers
-- **Authorization (Smallest Safe v1 Policy):** All `/api/admin/media/*` mutating and draft-preview routes require `[requireAuth, requireRoles(["OWNER"])]` via Bearer access JWT (no cookie CSRF surface). Granular permissions for `ADMIN`, `EDITOR`, and `VIEWER` remain an open owner decision before Task 7.
-- **Draft Isolation (IDOR Prevention):** Public `/api/media/*` routes strictly join parent `Publication Status = 'published'`. Assets, presentations, and supporting documents belonging to `Draft` parents return `404` identically to nonexistent UUIDs. `OWNER` preview routes (`/api/admin/media/*`) return `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow`.
+### Access Control, Viewing Policy, Contact Anti-Spam & Admin UI Hygiene
+- **Authorization (Confirmed v1 Matrix):** All `/api/admin/media/*` routes enforce Bearer JWT + server-side permissions: `media:read` (`OWNER`, `ADMIN`, `EDITOR`, `VIEWER`) for draft/admin previews, `media:write` (`OWNER`, `ADMIN`, `EDITOR`) for uploads, presentation policy updates, and `Primary CV` replacement, and `media:delete` (`OWNER`, `ADMIN` only) for deletions.
+- **Draft Isolation (IDOR Prevention):** Public `/api/media/*` routes strictly join parent `Publication Status = 'published'`. Assets, presentations, and supporting documents belonging to `Draft` parents return `404` identically to nonexistent UUIDs. Admin preview routes (`/api/admin/media/*`) return `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow`.
+- **Admin CMS UI (`/admin`) Session & Preview Hygiene:** Access JWTs live strictly in React heap memory (never `localStorage`/`sessionStorage`), refreshing transparently via the `HttpOnly` cookie on `401`. Protected draft/CV previews in the React 19 UI are fetched with `Authorization: Bearer` headers into revocable in-memory `Blob` URLs (never placing tokens in URLs or DOM attributes). `/admin` emits both `<meta name="robots" content="noindex, nofollow">` and HTTP `X-Robots-Tag: noindex, nofollow` + `Cache-Control: private, no-store`.
+- **Public Contact Form Anti-Spam (`POST /api/contact`):** Protected by strict Zod validation, a hidden `website` honeypot field (silently returning `202 Accepted` without DB insertion when populated), and a collision-free, non-evicting, memory-bounded per-IP `ContactRateLimiter` (default `5` requests per `15` min per trusted `request.ip`, returning `429` + `Retry-After`).
 - **View-Only & `allowDownload` Enforcement ([ADR 0002](../adr/0002-view-only-media-and-native-browser-pdf.md)):**
   - Images, videos, `Supporting Documents`, and `Primary CV` are served strictly with `Content-Disposition: inline` (RFC 6266 via `content-disposition@3.1.0`) and have no download endpoints. `GET /api/media/primary-cv` also sets `X-Robots-Tag: noindex, nofollow` (`Q8`).
   - `Project Presentations` default to `allowDownload = false`. `GET /api/media/project-presentations/:id/download` returns `403 Forbidden` unless `allowDownload = true` on a `Published` project, in which case it serves `Content-Disposition: attachment` with `Cache-Control: private, no-store`.
@@ -226,12 +237,11 @@ Implemented in [src/server/modules/media/](../../src/server/modules/media/) usin
 
 | Area | Current v1 Boundary / Limitation | Planned Resolution |
 | :--- | :--- | :--- |
-| **In-memory login rate limiter & upload concurrency cap** | Counters and active-upload slots reset on process restart; single-process scope only | Acceptable for single-process smartphone/Linux monolith; revisit only if multi-instance scaling is ever needed |
+| **In-memory rate limiters & upload concurrency cap** | Login (`LoginRateLimiter`), contact (`ContactRateLimiter`), and active-upload slots reset on process restart; single-process scope only | Acceptable for single-process smartphone/Linux monolith; revisit only if multi-instance scaling is ever needed |
 | **Access JWT statelessness (15 min)** | Compromised JWT remains valid up to 15 min unless user is deactivated or roles change in DB (checked on `requireAuth`) | Short 15-min TTL + DB user/role check on every protected request |
 | **Content-Security-Policy (CSP)** | Media responses emit strict per-type CSP; global `@fastify/helmet` currently sets `contentSecurityPolicy: false` so Astro 7 inline island hydration scripts are not broken | Add strict nonce/hash CSP for HTML pages in Tasks 8–9 once final public UI/GSAP scripts are settled |
 | **Termux OpenSSL Argon2id & media filesystem check** | Verified locally on Windows Node `24.22.1` / OpenSSL `3.5.9`; Android Termux Node `24.22.3` (`node:crypto.argon2` and `MEDIA_STORAGE_DIR` POSIX `0700`/`0600` permissions) has **not** been tested live on-device yet | Mandatory on-device verification in Task 11 (`S1 #4`); investigate pure-JS/WASM Argon2 fallback only if on-device check fails |
 | **Pure-JS PDF active-content scanning** | Scans uncompressed and `#XX`-escaped PDF tokens (`/JavaScript`, `/JS`, `/Launch`), but does not decompress FlateDecode `/ObjStm` object streams or run ClamAV (`Q2.1`/`ADR 0001`) | Defense-in-depth via `OWNER`-only upload trust + `X-Content-Type-Options: nosniff` + strict PDF CSP (`default-src 'none'; frame-ancestors 'self'; object-src 'self'`) |
 | **Lossless JPEG EXIF stripping** | Removes `APP1` without re-encoding pixels (avoiding native `sharp`), so photos relying on EXIF Orientation tags are not auto-rotated | Documented v1 trade-off: pre-orient camera photos before upload if needed |
 | **Sliding 7-day refresh window** | Each refresh issues a 7-day child token with no absolute family ceiling yet | Evaluate optional absolute family max lifetime (e.g., 30 days) in a future hardening pass |
-| **Non-OWNER role permissions** | `ADMIN`, `EDITOR`, `VIEWER` exist in DB/JWT model, but granular CMS/media permissions are not yet defined; Task 6 restricts `/api/admin/media/*` strictly to `OWNER` | Open decision for owner before Task 7 CMS endpoints |
 | **Expired refresh-session row cleanup** | Expired/revoked rows remain in `refresh_token_sessions` for auditability until pruned | Add periodic retention pruning policy in Task 10 maintenance jobs |

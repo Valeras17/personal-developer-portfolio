@@ -208,6 +208,19 @@ export const envSchema = z
       .max(53_687_091_200) // Up to 50 GiB configurable ceiling
       .default(524_288_000),
     MEDIA_MAX_CONCURRENT_UPLOADS: z.coerce.number().int().min(1).max(32).default(3),
+    CONTACT_RATE_LIMIT_WINDOW_MS: z.coerce
+      .number()
+      .int()
+      .min(1000)
+      .max(86_400_000)
+      .default(900_000),
+    CONTACT_RATE_LIMIT_MAX_IP: z.coerce.number().int().min(1).max(1000).default(5),
+    CONTACT_RATE_LIMIT_MAX_ENTRIES: z.coerce
+      .number()
+      .int()
+      .min(10)
+      .max(100_000)
+      .default(10_000),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),

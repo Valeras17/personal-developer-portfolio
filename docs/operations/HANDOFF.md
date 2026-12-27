@@ -44,10 +44,8 @@ Docker on the Windows dev machine is strictly an optional local development conv
 
 ## 4. Current Position & Immediate Next Step
 
-- **Completed Through:** Task 6 (Local private media storage outside public/Astro roots, pinned pure-JS `@fastify/multipart`/`file-type`/`range-parser`/`content-disposition`, lossless JPEG/PNG/WebP EXIF stripping, SVG/active-PDF blocking, streaming `.part` cleanup, advisory-locked aggregate storage quotas, HTTP `Range` video streaming, `ADR 0002` view-only & `allowDownload` enforcement, `OWNER`-only `/api/admin/media/*` endpoints, and `47/47` passing tests).
-- **Immediate Next Functional Task:** **Task 7 — Admin CMS Backend API, React 19 Structured UI & Contact Inbox** (follow the 6-step Capability-First Discovery Workflow in [AGENTS.md](../../AGENTS.md) Section 2 before writing custom code).
-- **Open Owner Decision Before Task 7:** Confirm granular CMS & media permissions for `ADMIN`, `EDITOR`, and `VIEWER` ([AUTH_AND_SECURITY.md](../security/AUTH_AND_SECURITY.md) Section 2 & Section 10). Task 6 applied the smallest safe policy (`OWNER`-only on `/api/admin/media/*`).
-- **Task 7 Media Consistency Note:** Deleting a parent `Project` or `Education Entry` cascades child media DB rows (`ON DELETE CASCADE`), so Task 7 parent-delete services must collect child `storageKey`s before DB deletion and unlink disk files via `PrivateMediaStorage.deleteStoredFile()` after commit.
+- **Completed Through:** Task 7 (Authoritative v1 4-role RBAC matrix `OWNER`/`ADMIN`/`EDITOR`/`VIEWER`, complete Admin CMS backend API `/api/admin/*` with cascading post-commit media cleanup on Project & Education deletion, public anti-spam `POST /api/contact` + Admin Contact Inbox, React 19 structured Admin CMS UI at `/admin` with `noindex`/`no-store`/in-memory JWT/Blob media previews, `0` new prod dependencies, `56/56` passing tests).
+- **Immediate Next Functional Task:** **Task 8 — Public SSR Portfolio Pages, Space-Inspired Design System & GSAP 3 Choreography** (follow the 6-step Capability-First Discovery Workflow in [AGENTS.md](../../AGENTS.md) Section 2 before selecting/pinning lean GSAP 3 plugins or writing custom code).
 
 ---
 

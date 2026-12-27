@@ -86,6 +86,16 @@ describe("Fastify + Astro SSR modular monolith", () => {
       expect(healthRes.statusCode).toBe(200);
       expect(healthRes.json<{ status: string }>().status).toBe("ok");
 
+      // Verify /admin renders React 19 Admin CMS island with strict noindex & no-store headers.
+      const adminRes = await app.inject({ method: "GET", url: "/admin" });
+      expect(adminRes.statusCode).toBe(200);
+      expect(adminRes.headers["content-type"]).toContain("text/html");
+      expect(adminRes.headers["x-robots-tag"]).toBe("noindex, nofollow");
+      expect(adminRes.headers["cache-control"]).toBe("private, no-store");
+      expect(adminRes.body).toContain('<meta name="robots" content="noindex, nofollow">');
+      expect(adminRes.body).not.toContain('rel="canonical"');
+      expect(adminRes.body).toContain("astro-island");
+
       // Verify unknown routes return 404.
       const notFoundRes = await app.inject({ method: "GET", url: "/does-not-exist" });
       expect(notFoundRes.statusCode).toBe(404);

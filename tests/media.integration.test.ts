@@ -190,7 +190,10 @@ describe("Private Media Storage, Validation, Streaming & Viewing Policy (Postgre
     });
 
     try {
-      // 1. Auth & RBAC checks: unauthenticated (401) and non-OWNER (403) blocked on admin routes.
+      // 1. Auth & RBAC checks aligned with confirmed v1 matrix:
+      // - Unauthenticated: 401
+      // - VIEWER: read-only (403 on upload/delete, 200 on admin preview)
+      // - EDITOR: upload/manage media allowed (201), delete forbidden (403)
       const unauthUpload = await app.inject({
         method: "POST",
         url: "/api/admin/media/project-assets",
@@ -215,13 +218,29 @@ describe("Private Media Storage, Validation, Streaming & Viewing Policy (Postgre
       });
       expect(viewerRes.statusCode).toBe(403);
 
+      // EDITOR can upload media (201), but CANNOT delete media (403); OWNER cleans up.
       const editorRes = await app.inject({
         method: "POST",
         url: "/api/admin/media/project-assets",
         headers: { ...viewerMultipart.headers, authorization: `Bearer ${editorToken}` },
         payload: viewerMultipart.payload,
       });
-      expect(editorRes.statusCode).toBe(403);
+      expect(editorRes.statusCode).toBe(201);
+      const editorAssetId = editorRes.json<{ asset: { id: string } }>().asset.id;
+
+      const editorDelRes = await app.inject({
+        method: "DELETE",
+        url: `/api/admin/media/project-assets/${editorAssetId}`,
+        headers: { authorization: `Bearer ${editorToken}` },
+      });
+      expect(editorDelRes.statusCode).toBe(403);
+
+      const ownerCleanupRes = await app.inject({
+        method: "DELETE",
+        url: `/api/admin/media/project-assets/${editorAssetId}`,
+        headers: { authorization: `Bearer ${ownerToken}` },
+      });
+      expect(ownerCleanupRes.statusCode).toBe(200);
 
       // 2. OWNER uploads PNG with EXIF + traversal filename -> 201, sanitized filename, stripped EXIF, no storageKey leaked.
       const imgMultipart = buildMultipartPayload({
@@ -284,13 +303,21 @@ describe("Private Media Storage, Validation, Streaming & Viewing Policy (Postgre
       });
       expect(malformedIdRes.statusCode).toBe(400);
 
-      // OWNER preview of Draft asset succeeds with no-store + noindex; VIEWER blocked (403).
+      // Authenticated VIEWER (read-only) and OWNER can preview Draft asset with no-store + noindex;
+      // unauthenticated access to admin preview is blocked (401).
+      expect(
+        (await app.inject({ method: "GET", url: `/api/admin/media/project-assets/${assetId}` }))
+          .statusCode
+      ).toBe(401);
+
       const viewerPreviewRes = await app.inject({
         method: "GET",
         url: `/api/admin/media/project-assets/${assetId}`,
         headers: { authorization: `Bearer ${viewerToken}` },
       });
-      expect(viewerPreviewRes.statusCode).toBe(403);
+      expect(viewerPreviewRes.statusCode).toBe(200);
+      expect(viewerPreviewRes.headers["cache-control"]).toBe("private, no-store");
+      expect(viewerPreviewRes.headers["x-robots-tag"]).toBe("noindex, nofollow");
 
       const ownerPreviewRes = await app.inject({
         method: "GET",

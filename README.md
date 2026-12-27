@@ -6,8 +6,8 @@ A visually immersive, space-inspired personal Full Stack Developer Portfolio wit
 
 ## Current Status
 
-- **Phase:** Implementation — **Tasks 1–6 Complete** (Modular Monolith Core, PostgreSQL + Drizzle ORM Layer, Living Trackers & GitHub Integration, Independently Reviewed Owner Authentication & Security Hardening, Capability-First Workflow & Documentation Architecture, Local Private Media Storage, Validation, Streaming & Viewing Policy).
-- **Next Planned Functional Task:** Task 7 — Admin CMS Backend API, React 19 Structured UI & Contact Inbox (see [TASKS.md](./docs/project-management/TASKS.md)).
+- **Phase:** Implementation — **Tasks 1–7 Complete** (Modular Monolith Core, PostgreSQL + Drizzle ORM Layer, Living Trackers & GitHub Integration, Independently Reviewed Owner Authentication & Security Hardening, Capability-First Workflow & Documentation Architecture, Local Private Media Storage & Streaming, Admin CMS Backend API, Contact Inbox & React 19 Structured UI).
+- **Next Planned Functional Task:** Task 8 — Public SSR Portfolio Pages, Space-Inspired Design System & GSAP 3 Choreography (see [TASKS.md](./docs/project-management/TASKS.md)).
 - **Canonical Scope & Requirements:** See [PROJECT_SPEC.md](./PROJECT_SPEC.md) for all confirmed v1 requirements (`Q1–Q17`, `D1–D6`, `S1–S5`), audience priorities, hosting boundaries, and v1 success criteria.
 
 ---
@@ -97,11 +97,13 @@ src/
 │   ├── db/                         # Drizzle schema, pg.Pool client, advisory-locked migrator
 │   ├── logging/logger.ts           # Pino + pino-roll local rotation + secret/URL/error redaction
 │   └── modules/
-│       ├── auth/                   # Argon2id, HS256 JWT, refresh families, CSRF, rate limiter, /api/auth/*
+│       ├── auth/                   # Argon2id, HS256 JWT, 4-role RBAC permissions, refresh families, CSRF, rate limiter, /api/auth/*
+│       ├── cms/                    # Admin CMS REST API (/api/admin/*) & post-commit cascading media cleanup
+│       ├── contact/                # Public anti-spam POST /api/contact & Admin Contact Inbox (/api/admin/messages*)
 │       ├── health/                 # Operational readiness endpoint (GET /api/health)
 │       └── media/                  # Private local storage, EXIF strip, validation, Range streaming, /api/media/* & /api/admin/media/*
-└── web/                            # Astro 7 SSR public frontend + React 19 islands
-tests/                              # Vitest unit, SSR, auth, media, and PostgreSQL integration tests
+└── web/                            # Astro 7 SSR frontend + React 19 Admin CMS workspace (/admin) & islands
+tests/                              # Vitest unit, SSR, auth, media, CMS, contact, and PostgreSQL integration tests
 ```
 
 ---

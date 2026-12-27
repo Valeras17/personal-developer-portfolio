@@ -24,12 +24,18 @@ import {
   LoginRateLimiter,
   type JwtConfig,
 } from "./modules/auth/index.js";
+import { CmsError, cmsRoutes } from "./modules/cms/index.js";
+import {
+  contactAdminRoutes,
+  contactPublicRoutes,
+  ContactRateLimiter,
+} from "./modules/contact/index.js";
 import { healthRoutes } from "./modules/health/routes.js";
 import {
   MediaError,
   mediaRoutes,
+  PrivateMediaStorage,
   type MediaLimitsConfig,
-  type PrivateMediaStorage,
 } from "./modules/media/index.js";
 
 declare module "fastify" {
@@ -58,12 +64,18 @@ export interface BuildAppOptions {
   enableAuth?: boolean;
   /** Enable private media routes (`/api/media/*` & `/api/admin/media/*`); defaults to true when auth and DB are enabled. */
   enableMedia?: boolean;
+  /** Enable Admin CMS and Contact Inbox routes (`/api/admin/*`); defaults to true when auth and DB are enabled. */
+  enableCms?: boolean;
+  /** Enable public contact form submission endpoint (`POST /api/contact`); defaults to true when DB is enabled. */
+  enableContact?: boolean;
   /** Optional externally managed DatabaseClient (primarily for integration tests). */
   dbClient?: DatabaseClient;
   /** Optional custom PrivateMediaStorage instance (primarily for isolated tests). */
   mediaStorage?: PrivateMediaStorage;
   /** Optional custom LoginRateLimiter instance (primarily for deterministic tests). */
   loginRateLimiter?: LoginRateLimiter;
+  /** Optional custom ContactRateLimiter instance (primarily for deterministic tests). */
+  contactRateLimiter?: ContactRateLimiter;
   /** Optional deterministic clock override for JWT / session tests. */
   authNow?: () => Date;
   /** Optional raw Pino stream override for deterministic log inspection in tests. */
@@ -82,9 +94,12 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     enableDb = Boolean(options.dbClient || options.env.DATABASE_URL),
     enableAuth,
     enableMedia,
+    enableCms,
+    enableContact,
     dbClient: externalDbClient,
     mediaStorage: externalMediaStorage,
     loginRateLimiter: externalRateLimiter,
+    contactRateLimiter: externalContactRateLimiter,
     authNow,
     logStream,
   } = options;
@@ -179,6 +194,15 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       return reply.code(error.statusCode).send({ error: error.message });
     }
 
+    if (error instanceof CmsError) {
+      if (error.statusCode >= 500) {
+        request.log.error({ code: error.code, statusCode: error.statusCode }, "CMS infrastructure error");
+      } else {
+        request.log.warn({ code: error.code, statusCode: error.statusCode }, "CMS request rejected");
+      }
+      return reply.code(error.statusCode).send({ error: error.message });
+    }
+
     const fastifyCode = (error as { code?: unknown }).code;
     if (
       fastifyCode === "FST_REQ_FILE_TOO_LARGE" ||
@@ -218,11 +242,34 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   // Register modular backend API routes under /api.
   await app.register(healthRoutes, { prefix: "/api" });
 
+  const shouldEnableContact = enableContact ?? Boolean(activeDbClient);
+  if (shouldEnableContact) {
+    const ownsContactLimiter = !externalContactRateLimiter;
+    const contactRateLimiter =
+      externalContactRateLimiter ??
+      new ContactRateLimiter({
+        windowMs: env.CONTACT_RATE_LIMIT_WINDOW_MS,
+        maxSubmissionsPerIp: env.CONTACT_RATE_LIMIT_MAX_IP,
+        maxEntries: env.CONTACT_RATE_LIMIT_MAX_ENTRIES,
+      });
+
+    if (ownsContactLimiter) {
+      app.addHook("onClose", async () => {
+        contactRateLimiter.dispose();
+      });
+    }
+
+    await app.register(contactPublicRoutes, {
+      prefix: "/api",
+      contactRateLimiter,
+    });
+  }
+
   const shouldEnableAuth =
     enableAuth ?? Boolean(activeDbClient && env.JWT_ACCESS_SECRET);
 
   // Decorate request auth state on the root Fastify instance so all encapsulated plugins
-  // (including /api/auth/* and upcoming CMS routes) start with typed `null` values.
+  // (including /api/auth/* and /api/admin/*) start with typed `null` values.
   app.decorateRequest("authUser", null);
   app.decorateRequest("authTokenClaims", null);
 
@@ -265,20 +312,40 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     });
 
     const shouldEnableMedia = enableMedia ?? Boolean(activeDbClient);
-    if (shouldEnableMedia) {
-      const mediaLimits: MediaLimitsConfig = {
-        storageDir: env.MEDIA_STORAGE_DIR,
-        maxImageBytes: env.MEDIA_MAX_IMAGE_BYTES,
-        maxVideoBytes: env.MEDIA_MAX_VIDEO_BYTES,
-        maxPdfBytes: env.MEDIA_MAX_PDF_BYTES,
-        maxTotalBytes: env.MEDIA_MAX_TOTAL_BYTES,
-        maxConcurrentUploads: env.MEDIA_MAX_CONCURRENT_UPLOADS,
-      };
+    const shouldEnableCms = enableCms ?? Boolean(activeDbClient);
+
+    const mediaLimits: MediaLimitsConfig = {
+      storageDir: env.MEDIA_STORAGE_DIR,
+      maxImageBytes: env.MEDIA_MAX_IMAGE_BYTES,
+      maxVideoBytes: env.MEDIA_MAX_VIDEO_BYTES,
+      maxPdfBytes: env.MEDIA_MAX_PDF_BYTES,
+      maxTotalBytes: env.MEDIA_MAX_TOTAL_BYTES,
+      maxConcurrentUploads: env.MEDIA_MAX_CONCURRENT_UPLOADS,
+    };
+
+    const sharedMediaStorage =
+      shouldEnableMedia || shouldEnableCms
+        ? (externalMediaStorage ?? new PrivateMediaStorage(mediaLimits))
+        : undefined;
+
+    if (shouldEnableMedia && sharedMediaStorage) {
       await app.register(mediaRoutes, {
         prefix: "/api",
         limits: mediaLimits,
         jwtConfig,
-        storage: externalMediaStorage,
+        storage: sharedMediaStorage,
+      });
+    }
+
+    if (shouldEnableCms && sharedMediaStorage) {
+      await app.register(cmsRoutes, {
+        prefix: "/api/admin",
+        jwtConfig,
+        mediaStorage: sharedMediaStorage,
+      });
+      await app.register(contactAdminRoutes, {
+        prefix: "/api/admin",
+        jwtConfig,
       });
     }
   }
@@ -320,6 +387,12 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
         ) {
           next();
           return;
+        }
+
+        // Prevent search engines and proxies from indexing or caching the Admin CMS route.
+        if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+          res.setHeader("X-Robots-Tag", "noindex, nofollow");
+          res.setHeader("Cache-Control", "private, no-store");
         }
 
         const locals = {

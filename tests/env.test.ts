@@ -30,6 +30,9 @@ describe("parseEnv", () => {
     expect(env.MEDIA_MAX_PDF_BYTES).toBe(15 * 1024 * 1024);
     expect(env.MEDIA_MAX_TOTAL_BYTES).toBe(500 * 1024 * 1024);
     expect(env.MEDIA_MAX_CONCURRENT_UPLOADS).toBe(3);
+    expect(env.CONTACT_RATE_LIMIT_WINDOW_MS).toBe(900_000);
+    expect(env.CONTACT_RATE_LIMIT_MAX_IP).toBe(5);
+    expect(env.CONTACT_RATE_LIMIT_MAX_ENTRIES).toBe(10_000);
   });
 
   it("requires DATABASE_URL and strong JWT_ACCESS_SECRET in development and production modes", () => {
@@ -120,6 +123,9 @@ describe("parseEnv", () => {
     ).toThrow(/MEDIA_MAX_VIDEO_BYTES/);
     expect(() => parseEnv({ NODE_ENV: "test", MEDIA_MAX_CONCURRENT_UPLOADS: "0" })).toThrow(
       /MEDIA_MAX_CONCURRENT_UPLOADS/
+    );
+    expect(() => parseEnv({ NODE_ENV: "test", CONTACT_RATE_LIMIT_MAX_IP: "0" })).toThrow(
+      /CONTACT_RATE_LIMIT_MAX_IP/
     );
   });
 });

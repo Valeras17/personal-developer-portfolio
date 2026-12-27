@@ -5,9 +5,10 @@ import "../styles/global.css";
 interface Props {
   title: string;
   description: string;
+  noindex?: boolean;
 }
 
-const { title, description } = Astro.props;
+const { title, description, noindex = false } = Astro.props;
 const locals = Astro.locals as { publicSiteUrl?: string };
 const baseUrl = locals.publicSiteUrl ?? "http://127.0.0.1:3000";
 const canonicalUrl = new URL(Astro.url.pathname, baseUrl).toString();
@@ -20,11 +21,17 @@ const canonicalUrl = new URL(Astro.url.pathname, baseUrl).toString();
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonicalUrl} />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonicalUrl} />
+    {noindex ? (
+      <meta name="robots" content="noindex, nofollow" />
+    ) : (
+      <>
+        <link rel="canonical" href={canonicalUrl} />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={canonicalUrl} />
+      </>
+    )}
     <script is:inline>
       (() => {
         try {

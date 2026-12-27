@@ -23,8 +23,8 @@ import {
 } from "./types.js";
 import { inspectAndSanitizeStagedFile } from "./validation.js";
 
-/** Fixed PostgreSQL advisory lock serializing concurrent aggregate media quota accounting. */
-const MEDIA_QUOTA_ADVISORY_LOCK_KEY = 783_412_902;
+/** Fixed PostgreSQL advisory lock serializing concurrent aggregate media quota accounting & cascading parent deletes. */
+export const MEDIA_QUOTA_ADVISORY_LOCK_KEY = 783_412_902;
 
 type QueryExecutor = Pick<AppDatabase, "select" | "execute">;
 

@@ -1,7 +1,7 @@
 import fastifyMultipart from "@fastify/multipart";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { createRequireAuth, requireRoles, type JwtConfig } from "../auth/index.js";
+import { createRequireAuth, requirePermission, type JwtConfig } from "../auth/index.js";
 import {
   deletePrimaryCv,
   deleteProjectAsset,
@@ -203,7 +203,9 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
   });
 
   const requireAuth = createRequireAuth(jwtConfig);
-  const requireOwner = [requireAuth, requireRoles(["OWNER"])];
+  const requireMediaRead = [requireAuth, requirePermission("media:read")];
+  const requireMediaWrite = [requireAuth, requirePermission("media:write")];
+  const requireMediaDelete = [requireAuth, requirePermission("media:delete")];
 
   // =========================================================================
   // PUBLIC VIEWING & STREAMING ROUTES (`/api/media/*`)
@@ -321,10 +323,10 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
   });
 
   // =========================================================================
-  // PRIVATE OWNER-ONLY UPLOAD, MANAGEMENT & DRAFT PREVIEW (`/api/admin/media/*`)
+  // PRIVATE ADMIN MEDIA UPLOAD, MANAGEMENT & DRAFT PREVIEW (`/api/admin/media/*`)
   // =========================================================================
 
-  app.post("/admin/media/project-assets", { preHandler: requireOwner }, async (request, reply) => {
+  app.post("/admin/media/project-assets", { preHandler: requireMediaWrite }, async (request, reply) => {
     if (!app.db) throw new MediaError(503, "MEDIA_UNAVAILABLE", "Media service unavailable");
     reply.header("Cache-Control", "private, no-store");
     reply.header("X-Robots-Tag", "noindex, nofollow");
@@ -360,7 +362,7 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
     }
   });
 
-  app.delete("/admin/media/project-assets/:id", { preHandler: requireOwner }, async (request, reply) => {
+  app.delete("/admin/media/project-assets/:id", { preHandler: requireMediaDelete }, async (request, reply) => {
     if (!app.db) throw new MediaError(503, "MEDIA_UNAVAILABLE", "Media service unavailable");
     reply.header("Cache-Control", "private, no-store");
     reply.header("X-Robots-Tag", "noindex, nofollow");
@@ -373,7 +375,7 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
     return reply.code(200).send({ status: "deleted" });
   });
 
-  app.get("/admin/media/project-assets/:id", { preHandler: requireOwner }, async (request, reply) => {
+  app.get("/admin/media/project-assets/:id", { preHandler: requireMediaRead }, async (request, reply) => {
     if (!app.db) throw new MediaError(503, "MEDIA_UNAVAILABLE", "Media service unavailable");
     const id = parseUuidId(request.params);
     const asset = await getOwnerProjectAsset(app.db, id);
@@ -397,7 +399,7 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
 
   app.post(
     "/admin/media/project-presentations",
-    { preHandler: requireOwner },
+    { preHandler: requireMediaWrite },
     async (request, reply) => {
       if (!app.db) throw new MediaError(503, "MEDIA_UNAVAILABLE", "Media service unavailable");
       reply.header("Cache-Control", "private, no-store");
@@ -440,7 +442,7 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
 
   app.patch(
     "/admin/media/project-presentations/:id",
-    { preHandler: requireOwner },
+    { preHandler: requireMediaWrite },
     async (request, reply) => {
       if (!app.db) throw new MediaError(503, "MEDIA_UNAVAILABLE", "Media service unavailable");
       reply.header("Cache-Control", "private, no-store");
@@ -462,7 +464,7 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
 
   app.delete(
     "/admin/media/project-presentations/:id",
-    { preHandler: requireOwner },
+    { preHandler: requireMediaDelete },
     async (request, reply) => {
       if (!app.db) throw new MediaError(503, "MEDIA_UNAVAILABLE", "Media service unavailable");
       reply.header("Cache-Control", "private, no-store");
@@ -479,7 +481,7 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
 
   app.get(
     "/admin/media/project-presentations/:id",
-    { preHandler: requireOwner },
+    { preHandler: requireMediaRead },
     async (request, reply) => {
       if (!app.db) throw new MediaError(503, "MEDIA_UNAVAILABLE", "Media service unavailable");
       const id = parseUuidId(request.params);
@@ -505,7 +507,7 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
 
   app.post(
     "/admin/media/supporting-documents",
-    { preHandler: requireOwner },
+    { preHandler: requireMediaWrite },
     async (request, reply) => {
       if (!app.db) throw new MediaError(503, "MEDIA_UNAVAILABLE", "Media service unavailable");
       reply.header("Cache-Control", "private, no-store");
@@ -548,7 +550,7 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
 
   app.delete(
     "/admin/media/supporting-documents/:id",
-    { preHandler: requireOwner },
+    { preHandler: requireMediaDelete },
     async (request, reply) => {
       if (!app.db) throw new MediaError(503, "MEDIA_UNAVAILABLE", "Media service unavailable");
       reply.header("Cache-Control", "private, no-store");
@@ -565,7 +567,7 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
 
   app.get(
     "/admin/media/supporting-documents/:id",
-    { preHandler: requireOwner },
+    { preHandler: requireMediaRead },
     async (request, reply) => {
       if (!app.db) throw new MediaError(503, "MEDIA_UNAVAILABLE", "Media service unavailable");
       const id = parseUuidId(request.params);
@@ -589,7 +591,7 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
     }
   );
 
-  app.put("/admin/media/primary-cv", { preHandler: requireOwner }, async (request, reply) => {
+  app.put("/admin/media/primary-cv", { preHandler: requireMediaWrite }, async (request, reply) => {
     if (!app.db) throw new MediaError(503, "MEDIA_UNAVAILABLE", "Media service unavailable");
     reply.header("Cache-Control", "private, no-store");
     reply.header("X-Robots-Tag", "noindex, nofollow");
@@ -624,7 +626,7 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
     }
   });
 
-  app.delete("/admin/media/primary-cv", { preHandler: requireOwner }, async (request, reply) => {
+  app.delete("/admin/media/primary-cv", { preHandler: requireMediaDelete }, async (request, reply) => {
     if (!app.db) throw new MediaError(503, "MEDIA_UNAVAILABLE", "Media service unavailable");
     reply.header("Cache-Control", "private, no-store");
     reply.header("X-Robots-Tag", "noindex, nofollow");
@@ -636,7 +638,7 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
     return reply.code(200).send({ status: "deleted" });
   });
 
-  app.get("/admin/media/primary-cv", { preHandler: requireOwner }, async (request, reply) => {
+  app.get("/admin/media/primary-cv", { preHandler: requireMediaRead }, async (request, reply) => {
     if (!app.db) throw new MediaError(503, "MEDIA_UNAVAILABLE", "Media service unavailable");
     const cv = await getPrimaryCvMediaRecord(app.db);
     if (!cv) {

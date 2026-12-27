@@ -12,6 +12,7 @@ export {
   getPublicProjectAsset,
   getPublicProjectPresentation,
   getPublicSupportingDocument,
+  MEDIA_QUOTA_ADVISORY_LOCK_KEY,
   toPublicAssetMetadata,
   toPublicPresentationMetadata,
   toPublicPrimaryCvMetadata,

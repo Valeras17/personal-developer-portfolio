@@ -124,7 +124,7 @@ describe("Authentication, Sessions, CSRF, Rate Limiting & OWNER Bootstrap (Postg
       LOG_TO_STDOUT: "false",
     });
 
-    const app = await buildApp({ env, enableWeb: false, enableMedia: false, dbClient: client });
+    const app = await buildApp({ env, enableWeb: false, enableMedia: false, enableCms: false, dbClient: client });
     try {
       const healthRes = await app.inject({ method: "GET", url: "/api/health" });
       expect(healthRes.statusCode).toBe(200);
@@ -347,7 +347,7 @@ describe("Authentication, Sessions, CSRF, Rate Limiting & OWNER Bootstrap (Postg
     const app = await buildApp({
       env,
       enableWeb: false,
-      enableMedia: false,
+      enableMedia: false, enableCms: false,
       dbClient: client,
       loginRateLimiter: rateLimiter,
       logStream,
@@ -710,7 +710,7 @@ describe("Authentication, Sessions, CSRF, Rate Limiting & OWNER Bootstrap (Postg
       const prodApp = await buildApp({
         env: prodEnv,
         enableWeb: false,
-        enableMedia: false,
+        enableMedia: false, enableCms: false,
         dbClient: client,
         loginRateLimiter: new LoginRateLimiter({
           windowMs: 60_000,
@@ -774,7 +774,7 @@ describe("Authentication, Sessions, CSRF, Rate Limiting & OWNER Bootstrap (Postg
     const app = await buildApp({
       env,
       enableWeb: false,
-      enableMedia: false,
+      enableMedia: false, enableCms: false,
       dbClient: client,
       loginRateLimiter: new LoginRateLimiter({
         windowMs: 60_000,
@@ -919,7 +919,7 @@ describe("Authentication, Sessions, CSRF, Rate Limiting & OWNER Bootstrap (Postg
     const app = await buildApp({
       env,
       enableWeb: false,
-      enableMedia: false,
+      enableMedia: false, enableCms: false,
       dbClient: client,
       loginRateLimiter: rateLimiter,
       logStream,
