@@ -1,8 +1,8 @@
-# Security & Authentication Architecture (`docs/SECURITY.md`)
+# Security & Authentication Architecture (`docs/security/AUTH_AND_SECURITY.md`)
 
-> **Last Updated:** 2026-12-27  
-> **Implementation Module:** [src/server/modules/auth/](../src/server/modules/auth/) · [src/server/cli/bootstrap-owner.ts](../src/server/cli/bootstrap-owner.ts) · [drizzle/0001_add_auth_and_sessions.sql](../drizzle/0001_add_auth_and_sessions.sql)  
-> **Canonical References:** [PROJECT_SPEC.md](../PROJECT_SPEC.md) · [GLOSSARY.md](../GLOSSARY.md) · [docs/DATABASE_MIGRATIONS.md](./DATABASE_MIGRATIONS.md) · [ADR 0001](./adr/0001-realme-gt-neo-3-termux-primary-server.md)
+> **Last Updated:** 2026-12-28  
+> **Implementation Module:** [src/server/modules/auth/](../../src/server/modules/auth/) · [src/server/cli/bootstrap-owner.ts](../../src/server/cli/bootstrap-owner.ts) · [drizzle/0001_add_auth_and_sessions.sql](../../drizzle/0001_add_auth_and_sessions.sql)  
+> **Canonical References:** [PROJECT_SPEC.md](../../PROJECT_SPEC.md) · [GLOSSARY.md](../../GLOSSARY.md) · [MIGRATIONS.md](../database/MIGRATIONS.md) · [ADR 0001](../adr/0001-realme-gt-neo-3-termux-primary-server.md)
 
 This document records the implemented authentication architecture, cryptographic parameters, session lifecycle, CSRF defenses, login rate limiting, `OWNER` bootstrap procedure, secret handling, and known operational security boundaries for `personal-developer-portfolio`.
 
@@ -20,7 +20,7 @@ Authentication runs inside the single-process Fastify 5 modular monolith with ze
 - **Response Hardening:**
   - All `/api/auth/*` responses set `Cache-Control: no-store` and `Pragma: no-cache`.
   - Global `@fastify/helmet@13.2.1` sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` (preserving same-origin inline PDF display per ADR 0002), `Referrer-Policy: strict-origin-when-cross-origin`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, and `Strict-Transport-Security` in `NODE_ENV=production`.
-  - Strict nonce-based `Content-Security-Policy` is deferred to Tasks 7–8 once final Astro 7 SSR islands and GSAP 3 assets are finalized.
+  - Strict nonce-based `Content-Security-Policy` is deferred to Tasks 8–9 once final Astro 7 SSR islands and GSAP 3 assets are finalized.
 
 ---
 
@@ -49,16 +49,16 @@ The single-`OWNER` rule is enforced against concurrent transactions at three lay
 - Client-supplied roles or permissions are **never** trusted.
 - `createRequireAuth()` verifies the HS256 JWT and re-verifies in PostgreSQL that the user is active and still holds every role claimed in the JWT.
 - `requireRoles(allowedRoles)` enforces explicit server-side role checks on protected endpoints.
-- **Open Question (Unresolved Before Task 6):** While `OWNER` has full administrative authority, exact per-endpoint CMS permissions for `ADMIN`, `EDITOR`, and `VIEWER` are intentionally **not** invented in Task 4. They must be explicitly defined and approved by the owner before role-differentiated CMS routes are introduced.
+- **Open Question (Unresolved Before Task 7):** While `OWNER` has full administrative authority, exact per-endpoint CMS permissions for `ADMIN`, `EDITOR`, and `VIEWER` are intentionally **not** invented in Task 4. They must be explicitly defined and approved by the owner before role-differentiated CMS routes are introduced.
 
 ---
 
 ## 3. Password Hashing (Argon2id & Termux Compatibility)
 
-- **Implementation:** Node.js `>= 24.7.0` built-in asynchronous `node:crypto.argon2("argon2id", ...)` ([src/server/modules/auth/password.ts](../src/server/modules/auth/password.ts)), running off the main event loop on Node's libuv worker pool.
+- **Implementation:** Node.js `>= 24.7.0` built-in asynchronous `node:crypto.argon2("argon2id", ...)` ([src/server/modules/auth/password.ts](../../src/server/modules/auth/password.ts)), running off the main event loop on Node's libuv worker pool.
   - **Zero third-party npm packages, zero native `.node`/`.gyp` addons, zero WASM overhead.**
   - Startup self-check (`assertArgon2idSupported()`) executes when auth is enabled so an OpenSSL build lacking Argon2 (`ERR_CRYPTO_ARGON2_NOT_SUPPORTED`) fails fast on boot instead of returning misleading `401` errors.
-  - Verified against the official **RFC 9106 Section 5.3 Argon2id v1.3 (`v=19`)** test vector and a fixed Known-Answer Test (KAT) PHC string in [tests/auth.unit.test.ts](../tests/auth.unit.test.ts) on local Windows Node `24.22.1` (OpenSSL `3.5.9`).
+  - Verified against the official **RFC 9106 Section 5.3 Argon2id v1.3 (`v=19`)** test vector and a fixed Known-Answer Test (KAT) PHC string in [tests/auth.unit.test.ts](../../tests/auth.unit.test.ts) on local Windows Node `24.22.1` (OpenSSL `3.5.9`).
 - **Parameters (OWASP-Aligned & Mobile-Safe):**
   - Variant: `argon2id`, version `19` (`0x13`)
   - Memory cost: `19,456` KiB (`19 MiB`)
@@ -75,14 +75,14 @@ The single-`OWNER` rule is enforced against concurrent transactions at three lay
   - Unknown-email / inactive-user logins execute `runDummyPasswordVerification()` against a precomputed synthetic PHC hash so timing stays consistent (`1x` Argon2id even on cold start).
 - **Deployment Compatibility Status (Realme GT Neo 3 / Termux — Unverified On-Device):**
   - Per official Node.js 24 documentation, `node:crypto.argon2` was introduced in **Node.js `24.7.0`** and requires OpenSSL `>= 3.2.0` (otherwise throwing `ERR_CRYPTO_ARGON2_NOT_SUPPORTED`).
-  - Locally verified on Windows Node `24.22.1` (OpenSSL `3.5.9`). The Realme GT Neo 3 inventory (`PROJECT_SPEC.md` Section 2.2) recorded Termux Node `24.22.3`, which dynamically links against Termux's `openssl` package, **but live execution of `node:crypto.argon2` on the Android Termux device has NOT yet been tested**. Actual Android compatibility remains unverified until the dedicated deployment verification task (Task 10).
-  - **Fallback Investigation Status (Unresolved, Not Implemented):** Package metadata confirms `@noble/hashes@2.5.1` exports a pure-JS (non-WASM) `./argon2.js` subpath (`argon2id`, MIT, `node >= 20.19.0`), outputting raw `Uint8Array` and running on the JS main thread unless wrapped in `worker_threads`. Neither `@noble/hashes` nor WASM alternatives (`hash-wasm`) have been integrated or benchmarked on ARM64 in this repository; selecting and benchmarking a fallback remains an unresolved investigation to pursue only if live Termux testing in Task 10 ever reveals missing OpenSSL Argon2 support. Standard PHC encoding ensures any future compatible Argon2id backend would not require database schema changes.
+  - Locally verified on Windows Node `24.22.1` (OpenSSL `3.5.9`). The Realme GT Neo 3 inventory (`PROJECT_SPEC.md` Section 2.2) recorded Termux Node `24.22.3`, which dynamically links against Termux's `openssl` package, **but live execution of `node:crypto.argon2` on the Android Termux device has NOT yet been tested**. Actual Android compatibility remains unverified until the dedicated deployment verification task (Task 11).
+  - **Fallback Investigation Status (Unresolved, Not Implemented):** Package metadata confirms `@noble/hashes@2.5.1` exports a pure-JS (non-WASM) `./argon2.js` subpath (`argon2id`, MIT, `node >= 20.19.0`), outputting raw `Uint8Array` and running on the JS main thread unless wrapped in `worker_threads`. Neither `@noble/hashes` nor WASM alternatives (`hash-wasm`) have been integrated or benchmarked on ARM64 in this repository; selecting and benchmarking a fallback remains an unresolved investigation to pursue only if live Termux testing in Task 11 ever reveals missing OpenSSL Argon2 support. Standard PHC encoding ensures any future compatible Argon2id backend would not require database schema changes.
 
 ---
 
 ## 4. Access Tokens (HS256 JWT)
 
-Implemented in [src/server/modules/auth/jwt.ts](../src/server/modules/auth/jwt.ts) using pure-JS zero-dependency `jose@6.3.1`:
+Implemented in [src/server/modules/auth/jwt.ts](../../src/server/modules/auth/jwt.ts) using pure-JS zero-dependency `jose@6.3.1`:
 
 - **Algorithm & Header:** Exclusively `alg: "HS256"` and `typ: "JWT"`. Unsecured (`none`) and alternate algorithms (`HS384`, `HS512`, `RS256`, etc.) are strictly rejected.
 - **Lifetime:** Exactly `15` minutes (`900` seconds). Tokens with `exp - iat > 900` or future-dated `iat` are rejected (`clockTolerance: 0`).
@@ -99,7 +99,7 @@ Implemented in [src/server/modules/auth/jwt.ts](../src/server/modules/auth/jwt.t
 
 ## 5. Refresh Tokens, Families, Rotation & Reuse Detection
 
-Implemented in [src/server/modules/auth/tokens.ts](../src/server/modules/auth/tokens.ts) and [src/server/modules/auth/service.ts](../src/server/modules/auth/service.ts):
+Implemented in [src/server/modules/auth/tokens.ts](../../src/server/modules/auth/tokens.ts) and [src/server/modules/auth/service.ts](../../src/server/modules/auth/service.ts):
 
 - **Token Generation & Storage:**
   - Opaque `256`-bit random tokens (`crypto.randomBytes(32).toString("base64url")`).
@@ -123,7 +123,7 @@ Implemented in [src/server/modules/auth/tokens.ts](../src/server/modules/auth/to
 
 ## 6. CSRF Protection
 
-Cookie-authenticated state-changing endpoints (`POST /api/auth/refresh`, `POST /api/auth/logout`) enforce explicit same-origin request validation in [src/server/modules/auth/csrf.ts](../src/server/modules/auth/csrf.ts) in addition to `SameSite=Strict` cookies:
+Cookie-authenticated state-changing endpoints (`POST /api/auth/refresh`, `POST /api/auth/logout`) enforce explicit same-origin request validation in [src/server/modules/auth/csrf.ts](../../src/server/modules/auth/csrf.ts) in addition to `SameSite=Strict` cookies:
 
 - **Trusted Origin:** Strict `scheme://host[:port]` derived from `PUBLIC_SITE_URL`.
 - **Checks Applied (Fail-Closed -> `403 Forbidden`):**
@@ -139,9 +139,9 @@ Cookie-authenticated state-changing endpoints (`POST /api/auth/refresh`, `POST /
 
 ## 7. Login Rate Limiting & Proxy IP Trust
 
-Implemented in [src/server/modules/auth/rate-limiter.ts](../src/server/modules/auth/rate-limiter.ts) and executed atomically **before** PostgreSQL lookup or Argon2id password verification on `POST /api/auth/login`:
+Implemented in [src/server/modules/auth/rate-limiter.ts](../../src/server/modules/auth/rate-limiter.ts) and executed atomically **before** PostgreSQL lookup or Argon2id password verification on `POST /api/auth/login`:
 
-- **Anti-Spoofing Reverse Proxy Trust (`TRUST_PROXY`):** Wildcard `TRUST_PROXY=true` is explicitly rejected in [src/server/config/env.ts](../src/server/config/env.ts) because trusting every `X-Forwarded-For` hop allows attackers to forge arbitrary client IPs. Accepted modes are `false` (default direct dev), `loopback` (recommended behind local Nginx / `cloudflared` on `127.0.0.1` / `::1`), `hops:<n>`, or explicit proxy IPs/CIDRs.
+- **Anti-Spoofing Reverse Proxy Trust (`TRUST_PROXY`):** Wildcard `TRUST_PROXY=true` is explicitly rejected in [src/server/config/env.ts](../../src/server/config/env.ts) because trusting every `X-Forwarded-For` hop allows attackers to forge arbitrary client IPs. Accepted modes are `false` (default direct dev), `loopback` (recommended behind local Nginx / `cloudflared` on `127.0.0.1` / `::1`), `hops:<n>`, or explicit proxy IPs/CIDRs.
 - **TOCTOU-Safe Atomic Reservation & Concurrency Cap:** `acquireAttempt(clientIp, email)` synchronously reserves an in-flight slot on both IP and normalized-account buckets (and a global in-flight Argon2id concurrency cap of `4`) before any `await`, blocking concurrent login bursts from bypassing failure thresholds or exhausting Node's libuv worker pool. `abort()` releases the slot without counting a failure on `5xx` errors; `commitSuccess()` resets **only** the authenticated account bucket without wiping aggregate IP failures accumulated against other accounts.
 - **Dual Isolated Dimensions & Two-Tier Bounded Storage:** Separate exact-key stores track client IP (`AUTH_LOGIN_RATE_LIMIT_MAX_IP`, default `10` per `15` min) and normalized account identity (`AUTH_LOGIN_RATE_LIMIT_MAX_ACCOUNT`, default `5` per `15` min) with zero key collisions and `O(1)` head-based expiration pruning. Single-failure (`failures === 1`) probes reside in a bounded FIFO probe tier (`<= maxEntries`) so 1-hit fake-email floods cannot lock out the legitimate `OWNER`; multi-failure/active entries (`failures >= 2` or `inFlight > 0`) promote into a protected tier (`<= maxEntries`) whose unexpired counters are **never evicted or reset**.
 - **No Account Enumeration:** Both IP and account lockouts return an identical `429 Too Many Requests` response with `Retry-After` seconds; invalid password vs. unknown email returns an identical `401` message.
@@ -176,12 +176,12 @@ The first `OWNER` account is **never** created automatically at server startup, 
 
 ## 9. Secret Management & Log Hygiene
 
-- **Required Secrets:** `JWT_ACCESS_SECRET` (minimum `32` non-whitespace characters; placeholder strings and low-diversity strings `< 10` distinct characters are rejected in `NODE_ENV=production`) and `DATABASE_URL` live exclusively in the gitignored server-local `.env` file (see [.env.example](../.env.example)).
+- **Required Secrets:** `JWT_ACCESS_SECRET` (minimum `32` non-whitespace characters; placeholder strings and low-diversity strings `< 10` distinct characters are rejected in `NODE_ENV=production`) and `DATABASE_URL` live exclusively in the gitignored server-local `.env` file (see [.env.example](../../.env.example)).
 - **Generate a strong secret:**
   ```bash
   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
   ```
-- **Log Redaction ([src/server/logging/logger.ts](../src/server/logging/logger.ts)):**
+- **Log Redaction ([src/server/logging/logger.ts](../../src/server/logging/logger.ts)):**
   - Pino automatically redacts `req.headers.authorization`, `req.headers.cookie`, `res.headers["set-cookie"]`, `err.params`, `password`, `passwordHash`, `password_hash`, `token`, `tokenHash`, `token_hash`, `secret`, `jwtAccessSecret`, `accessToken`, `access_token`, `refreshToken`, `refresh_token`, `sessionId`, `databaseUrl`, `connectionString`, and nested wildcard variants.
   - `sanitizeErrorForLogging()` / `sanitizeErrorMessage()` strips `DrizzleQueryError` SQL parameter dumps (`err.params`, `err.query`, `Failed query: ...\nparams: ...`) from Pino logs and CLI `stderr` while preserving safe PostgreSQL error codes and constraint names.
   - `sanitizeUrlForLogging()` strips embedded URL userinfo, redacts `#fragments`, handles both `&` and `;` query separators plus partial percent-encoding, and redacts sensitive query-parameter values (`token`, `password`, `passwd`, `pwd`, `pass`, `secret`, `key`, `jwt`, `session`, `auth`, `cookie`, `bearer`, `credential`, `sig`) before logging `req.url`.
@@ -194,8 +194,8 @@ The first `OWNER` account is **never** created automatically at server startup, 
 | :--- | :--- | :--- |
 | **In-memory login rate limiter** | Counters reset on process restart; single-process scope only | Acceptable for single-process smartphone/Linux monolith; revisit only if multi-instance scaling is ever needed |
 | **Access JWT statelessness (15 min)** | Compromised JWT remains valid up to 15 min unless user is deactivated or roles change in DB (checked on `requireAuth`) | Short 15-min TTL + DB user/role check on every protected request |
-| **Content-Security-Policy (CSP)** | `@fastify/helmet` currently sets `contentSecurityPolicy: false` so Astro 7 inline island hydration scripts are not broken | Add strict nonce/hash CSP in Tasks 7–8 once final public UI/GSAP scripts are settled |
-| **Termux OpenSSL Argon2id check** | Verified locally on Windows Node `24.22.1` / OpenSSL `3.5.9`; Android Termux Node `24.22.3` has **not** been tested live on-device yet; fallback libraries are unbenchmarked | Mandatory on-device verification in Task 10 (`S1 #4`); investigate pure-JS/WASM fallback only if on-device check fails |
+| **Content-Security-Policy (CSP)** | `@fastify/helmet` currently sets `contentSecurityPolicy: false` so Astro 7 inline island hydration scripts are not broken | Add strict nonce/hash CSP in Tasks 8–9 once final public UI/GSAP scripts are settled |
+| **Termux OpenSSL Argon2id check** | Verified locally on Windows Node `24.22.1` / OpenSSL `3.5.9`; Android Termux Node `24.22.3` has **not** been tested live on-device yet; fallback libraries are unbenchmarked | Mandatory on-device verification in Task 11 (`S1 #4`); investigate pure-JS/WASM fallback only if on-device check fails |
 | **Sliding 7-day refresh window** | Each refresh issues a 7-day child token with no absolute family ceiling yet | Evaluate optional absolute family max lifetime (e.g., 30 days) in a future hardening pass |
-| **Non-OWNER role permissions** | `ADMIN`, `EDITOR`, `VIEWER` exist in DB/JWT model, but granular CMS permissions are not yet defined | Open decision for owner before Task 6 CMS endpoints |
-| **Expired refresh-session row cleanup** | Expired/revoked rows remain in `refresh_token_sessions` for auditability until pruned | Add periodic retention pruning policy when CMS/analytics maintenance jobs are introduced |
+| **Non-OWNER role permissions** | `ADMIN`, `EDITOR`, `VIEWER` exist in DB/JWT model, but granular CMS permissions are not yet defined | Open decision for owner before Task 7 CMS endpoints |
+| **Expired refresh-session row cleanup** | Expired/revoked rows remain in `refresh_token_sessions` for auditability until pruned | Add periodic retention pruning policy in Task 10 maintenance jobs |

@@ -2,9 +2,12 @@
 /**
  * Antigravity PreToolUse safety hook for `run_command` (development-time only).
  *
- * Blocks accidental `git push`, destructive `git reset --hard` / `git clean -fd`,
- * and staging recognized secret files via `git add`, while preserving normal Git
- * workflows and avoiding false positives on quoted commit messages or safe files.
+ * Enforces the project's Git & secret governance policy:
+ * - Allows ordinary non-destructive `git push` after verified logical tasks (explicitly authorized).
+ * - Blocks destructive remote pushes (`--force`, `-f`, `--force-with-lease`, `--force-if-includes`,
+ *   `--delete`, `-d`, `--mirror`, `--prune`, `+<refspec>`, `:<refspec>`).
+ * - Blocks destructive `git reset --hard` and `git clean -fd` (including flag permutations).
+ * - Blocks staging recognized secret files via `git add`.
  *
  * Contract: reads Antigravity PreToolUse camelCase JSON from stdin and writes
  * strict protojson (`{"decision":"allow"}` or `{"decision":"deny","reason":"..."}`)
@@ -253,9 +256,47 @@ function isRecognizedSecretPath(rawPath) {
 function evaluateGitCommand(gitCmd) {
   const { subcommand, args } = gitCmd;
 
-  // 1. Block accidental `git push`.
+  // 1. Block destructive remote `git push` operations (force-push, history rewrite, remote delete, mirror/prune).
+  //    Ordinary fast-forward pushes after completed, verified logical tasks are authorized (AGENTS.md Section 7).
   if (subcommand === "push") {
-    return "Blocked by git-secret-guard: `git push` is prohibited without explicit owner authorization. Run `git push` directly in your own terminal if authorized (see .agents/hooks/README.md).";
+    let afterDoubleDash = false;
+    const positional = [];
+
+    for (const arg of args) {
+      if (!afterDoubleDash && arg === "--") {
+        afterDoubleDash = true;
+        continue;
+      }
+      if (!afterDoubleDash && arg.startsWith("--")) {
+        const flagName = arg.split("=")[0];
+        if (
+          flagName === "--force" ||
+          flagName === "--force-with-lease" ||
+          flagName === "--force-if-includes" ||
+          flagName === "--delete" ||
+          flagName === "--mirror" ||
+          flagName === "--prune"
+        ) {
+          return `Blocked by git-secret-guard: destructive \`git push ${flagName}\` is prohibited without explicit owner approval (see .agents/hooks/README.md).`;
+        }
+        continue;
+      }
+      if (!afterDoubleDash && arg.startsWith("-") && arg.length > 1) {
+        const flags = arg.slice(1);
+        if (flags.includes("f") || flags.includes("d")) {
+          return `Blocked by git-secret-guard: destructive \`git push ${arg}\` (force/delete) is prohibited without explicit owner approval (see .agents/hooks/README.md).`;
+        }
+        continue;
+      }
+      positional.push(arg);
+    }
+
+    // Check refspec arguments (positional[1..]) for forced (`+ref`) or deletion (`:ref`) refspecs.
+    for (const refspec of positional.slice(1)) {
+      if (refspec.startsWith("+") || refspec.startsWith(":")) {
+        return `Blocked by git-secret-guard: destructive refspec \`${refspec}\` in \`git push\` (force/delete) is prohibited without explicit owner approval (see .agents/hooks/README.md).`;
+      }
+    }
   }
 
   // 2. Block destructive `git reset --hard`.

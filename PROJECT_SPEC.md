@@ -1,7 +1,7 @@
 # Project Specification — Personal Developer Portfolio
 
-> **Status:** Implementation In Progress — Tasks 1–4 Complete (Modular Monolith Core, PostgreSQL + Drizzle ORM Layer, Living Project Trackers, Safe GitHub Integration & Independently Reviewed Owner Authentication/Security Hardening)  
-> **Last Updated:** 2026-12-27  
+> **Document Role:** Canonical Requirements & Confirmed Architectural Decisions (for live task execution progress, see [docs/project-management/TASKS.md](./docs/project-management/TASKS.md))  
+> **Last Updated:** 2026-12-28  
 > **Decision Policy:** Items in Sections 1 and 5 are **Confirmed** by the project owner. Preliminary research and deferred technical choices remain clearly separated and are **never** treated as approved decisions until explicitly selected. Legacy requirements from [Developer Portfolio- promt (2).md](./Developer%20Portfolio-%20promt%20%282%29.md) are historical reference material only; all legacy Universal AI Development Toolkit instructions are excluded.
 
 ---
@@ -113,8 +113,8 @@ All three audience groups are in scope with the following priority order:
 ### 1.9. Admin CMS Access Control & Authentication Architecture (Q10 & Task 4 — Confirmed)
 - **Role Model & Single-`OWNER` Invariant:** Persistent relational model (`users`, `roles`, `user_roles`, `refresh_token_sessions`) with canonical roles `OWNER`, `ADMIN`, `EDITOR`, and `VIEWER`, enforcing strictly at most one `OWNER` at the PostgreSQL index and transaction-locking layers.
 - **Deliberate CLI Bootstrap Only:** The first `OWNER` is created strictly via the explicit `--bootstrap-owner` CLI (`npm run auth:bootstrap-owner` / `npm run auth:bootstrap-owner:prod`) — never automatically during startup, via HTTP endpoints, or via SQL migrations.
-- **No RBAC User-Management UI in v1:** Multi-user management UI remains deferred to v2+; granular CMS permissions for non-`OWNER` roles (`ADMIN`, `EDITOR`, `VIEWER`) remain an explicit open decision prior to Task 6.
-- **Approved Cryptographic & Session Controls (Task 4):** Argon2id password hashing (Node.js 24 built-in `node:crypto.argon2`, zero native npm addons), 15-minute HS256 access JWTs (`jose`), 7-day opaque cookie-only `HttpOnly` refresh tokens with rotation, token-family tracking, concurrency-safe locking, and family-wide reuse revocation, explicit CSRF origin/Fetch Metadata checks, and collision-safe bounded in-memory login rate limiting (see [docs/SECURITY.md](./docs/SECURITY.md)).
+- **No RBAC User-Management UI in v1:** Multi-user management UI remains deferred to v2+; granular CMS permissions for non-`OWNER` roles (`ADMIN`, `EDITOR`, `VIEWER`) remain an explicit open decision prior to Task 7 (Admin CMS).
+- **Approved Cryptographic & Session Controls (Task 4):** Argon2id password hashing (Node.js `>= 24.7.0` built-in `node:crypto.argon2`, zero native npm addons), 15-minute HS256 access JWTs (`jose`), 7-day opaque cookie-only `HttpOnly` refresh tokens with rotation, token-family tracking, concurrency-safe locking, and family-wide reuse revocation, explicit CSRF origin/Fetch Metadata checks, anti-spoofing `TRUST_PROXY` enforcement, and TOCTOU-safe two-tier bounded in-memory login rate limiting (see [docs/security/AUTH_AND_SECURITY.md](./docs/security/AUTH_AND_SECURITY.md)).
 
 ### 1.10. Admin CMS Content & Publishing Scope for v1 (Q11 — Confirmed)
 - **Full Structured CMS Across All 6 Confirmed v1 Sections:** Manage site content without editing source code via a structured content editor (**no** arbitrary drag-and-drop page builder):
@@ -166,7 +166,7 @@ All three audience groups are in scope with the following priority order:
 ### 1.15. Approved Technology Stack & Runtime Model for v1 (S1 — Confirmed)
 - **Approved Core Stack (Option A):**
   - **Runtime & Language:** Node.js `24` LTS + TypeScript (strict mode).
-  - **Backend & REST API:** Fastify `5` (single-process modular monolith; `@fastify/cookie`, `@fastify/helmet`, `jose` HS256 JWTs, Node.js `24` built-in `node:crypto.argon2` Argon2id password hashing, structured local rotating logging via Pino / `pino-roll` with secret & URL query redaction, Zod validation, `file-type` MIME validation in Task 5).
+  - **Backend & REST API:** Fastify `5` (single-process modular monolith; `@fastify/cookie`, `@fastify/helmet`, `jose` HS256 JWTs, Node.js `>= 24.7.0` built-in `node:crypto.argon2` Argon2id password hashing, structured local rotating logging via Pino / `pino-roll` with secret, URL, and DB-error redaction, Zod validation, `file-type` MIME validation in Task 6).
   - **Public SSR & Interactive UI:** Astro `7` integrated into Fastify via the official **`@astrojs/node` middleware adapter** for public SSR pages (configured with `passthroughImageService()` so Astro never requires the native `sharp` binary in Termux production) + **React `19`** for interactive islands and the Admin CMS interface.
   - **Database & ORM:** PostgreSQL `18` (running natively on Realme GT Neo 3 in production; any local PostgreSQL setup on the Windows development PC is a dev-only choice — Docker is **not** required) + **Drizzle ORM** with **`pg`** (pure JS/TS production runtime, zero native Rust binaries on Android ARM64).
   - **Styling & Design System:** **Modern CSS, CSS Modules, and CSS-variable design tokens** (Tailwind CSS v4 must **not** be introduced as a mandatory dependency).
@@ -248,15 +248,17 @@ Completed read-only via ADB (`run-as com.termux`, without root access). **Strict
 
 ---
 
-## 3. Remaining Implementation-Stage Technical Items
+## 3. Open Technical & Pre-Deployment Verification Items
 
-V.A.L.E.R.A. Forge preparation is complete (`Q1–Q17`, `D1–D6`, `S1–S5`, read-only phone inventory), and **Tasks 1–4** (core modular monolith, PostgreSQL + Drizzle ORM layer with migrations `0000` and `0001`, living trackers in [TASKS.md](./TASKS.md) / [FEATURES.md](./FEATURES.md) / [BUGS.md](./BUGS.md), [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md), [docs/SECURITY.md](./docs/SECURITY.md), safe GitHub remote integration, and Owner Authentication/Security Hardening) are implemented and verified. The following implementation-stage items remain tracked for upcoming tasks:
+Confirmed requirements (`Q1–Q17`, `D1–D6`, `S1–S5`) are complete. For current implementation progress, see [docs/project-management/TASKS.md](./docs/project-management/TASKS.md) and [docs/project-management/FEATURES.md](./docs/project-management/FEATURES.md). The following technical verification and open architectural items remain tracked across upcoming implementation phases:
 
-- **Exact Dependency Pinning & Compatibility Check (S1 #8):** Tasks 1–4 baseline packages are pinned and verified in `package.json` (`fastify@5.12.10`, `@fastify/middie@9.4.1`, `@fastify/static@11.0.0`, `@fastify/cookie@11.1.6`, `@fastify/helmet@13.2.1`, `jose@6.3.1`, `drizzle-orm@0.45.4`, `pg@8.23.1`, `pino@10.4.0`, `pino-roll@4.0.0`, `zod@4.6.7`, `react@19.3.1`, `react-dom@19.3.1` in production `dependencies` with `0` native binaries and `0` prod vulnerabilities under `npm ci --omit=dev`; `astro@7.5.3`, `@astrojs/node@11.2.2`, `@astrojs/react@7.1.11`, `@astrojs/check@0.9.12`, `drizzle-kit@0.31.11`, `@types/pg@8.23.1`, `typescript@6.0.3`, `@types/node@24.19.5`, `vitest@5.1.2`, `tsx@4.23.16` in build/dev `devDependencies`). Upcoming task packages (`gsap@3.15.1`, `file-type@22.4.0`, `@fastify/multipart`) will be pinned when their respective tasks begin.
-- **Incremental Schema Evolution:** Follow [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md) when adding upcoming v1 schema migrations (e.g., lightweight cookie-free analytics in Task 9).
-- **Public SEO & Search Visibility Implementation & Audit (`F-SEO-01`–`F-SEO-08`):** Implement and verify crawling/indexing controls (`noindex` for admin/technical routes), clean canonical URL structure, titles/metadata, dynamic `sitemap.xml` (published content only) & `robots.txt`, Schema.org structured data, Open Graph previews, accessibility & Core Web Vitals (using `web-quality-audit`), Astro SSR rendering performance, and non-blocking international SEO readiness (`hreflang` / localized routing extensible for v2+ per Q14).
-- **On-Device Production Run Verification (S1 #4):** Verify that the actual compiled production build runs autonomously on the Realme GT Neo 3 under non-root Termux (Node `24.22.3` including OpenSSL `crypto.argon2` availability + PostgreSQL `18.6`) with zero incompatible native Android `arm64-v8a` runtime binaries before v1 is considered complete.
-- **Optional Future Enhancement — Free Permanent Hostname / Domain:** Cloudflare Tunnel runs without requiring a paid domain; a free permanent hostname may be configured later via `PUBLIC_SITE_URL`.
+- **Exact Dependency Pinning (`S1 #8`):** Pinned baseline dependencies live canonically in [package.json](./package.json) (summarized in [README.md](./README.md)). Upcoming pure-JS packages (e.g., `file-type`, `@fastify/multipart`, selected `gsap` plugins) must be evaluated via the capability-first workflow in [AGENTS.md](./AGENTS.md) and pinned when their respective tasks begin.
+- **Granular Non-`OWNER` Role Permissions:** Exact CMS permissions for `ADMIN`, `EDITOR`, and `VIEWER` must be defined with the owner before implementing role-differentiated Admin CMS endpoints (Task 7).
+- **Incremental Schema Evolution:** Follow [docs/database/MIGRATIONS.md](./docs/database/MIGRATIONS.md) for upcoming forward-only Drizzle migrations (e.g., analytics/activity schemas in Task 10).
+- **Public SEO & Search Visibility Audit (`F-SEO-01`–`F-SEO-08`):** Implement and verify crawling/indexing controls, canonical URLs, metadata, `sitemap.xml`/`robots.txt`, Schema.org JSON-LD, Open Graph, accessibility & Core Web Vitals (`web-quality-audit`), SSR performance, and non-blocking v2+ international SEO readiness (`Q14`).
+- **Future Visitor Activity & Security Logging Assessment (`F-OBS-01`–`F-OBS-03`):** Tracked in [FEATURES.md](./docs/project-management/FEATURES.md) for a later phase with explicit separation of HTTP access logs, security/audit logs, and privacy-safe analytics.
+- **On-Device Production Run Verification (`S1 #4`):** Verify live on the Realme GT Neo 3 under non-root Termux (Node `24.22.3` including live `node:crypto.argon2` / OpenSSL support + PostgreSQL `18.6`) with zero incompatible native Android `arm64-v8a` runtime binaries during the dedicated deployment task (Task 11).
+- **Optional Future Enhancement — Free Permanent Hostname / Domain:** Cloudflare Tunnel operates without a paid domain; a free permanent hostname may be configured later via `PUBLIC_SITE_URL`.
 
 ---
 

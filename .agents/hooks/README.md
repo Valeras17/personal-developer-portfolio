@@ -11,8 +11,10 @@ Configured in [`.agents/hooks.json`](../hooks.json) using Antigravity's native `
 
 ## What Is Blocked
 
-1. **Accidental remote pushes:** Any `git push` invocation (including chained commands like `git status; git push` or global flags like `git -C repo push`).
-2. **Destructive Git resets & cleans:**
+1. **Destructive remote pushes (`git push`):**
+   - Force & history-rewriting pushes: `--force`, `-f`, `--force-with-lease`, `--force-if-includes`, `--mirror`, `--prune`, and forced refspecs (`+<refspec>`).
+   - Remote branch/tag deletion: `--delete`, `-d`, and deletion refspecs (`:<refspec>`).
+2. **Destructive local resets & cleans:**
    - `git reset --hard`
    - `git clean -fd` (and equivalent non-dry-run flag permutations such as `-df`, `-f -d`, `-fdx`, `--force -d`)
 3. **Staging recognized secret files (`git add`):**
@@ -22,15 +24,15 @@ Configured in [`.agents/hooks.json`](../hooks.json) using Antigravity's native `
 
 ## What Remains Allowed
 
-- Normal Git workflows: `git status`, `git diff`, `git log`, `git branch`, `git add` for safe project files, local `git commit` (even when commit messages mention `"git push"` or `".env"`), non-destructive `git reset --soft` / `git reset HEAD <file>`, and preview `git clean -nd`.
+- Normal Git workflows per [AGENTS.md](../../AGENTS.md) Section 7: `git status`, `git diff`, `git log`, `git branch`, `git add` for safe project files, local `git commit`, **ordinary non-destructive fast-forward `git push`** (e.g., `git push origin main` after completing and verifying a substantial logical task), non-destructive `git reset --soft` / `git reset HEAD <file>`, and preview `git clean -nd`.
 - All non-Git shell commands.
 
 ## Known Limitations
 
 - **Workspace fail-open contract:** Per Antigravity's hook specification, workspace `PreToolUse` hooks fail open if the hook script itself fails to run.
-- **Wildcard staging:** `git add .` or `git add -A` is not blocked directly to avoid false positives; keep `.gitignore` properly configured for `.env*` and private keys and prefer staging explicit file paths.
+- **Wildcard staging:** `git add .` or `git add -A` is not blocked directly to avoid false positives; keep `.gitignore` configured for `.env*` and private keys and stage explicit file paths.
 
-## How to Safely Perform an Explicitly Authorized Operation
+## How to Safely Perform an Explicitly Authorized Destructive Operation
 
-1. **Recommended — Run directly in your own terminal:** Antigravity's `PreToolUse` hook guards only agent `run_command` tool calls. When you explicitly want to run `git push` or a destructive reset/clean, execute it directly in your own PowerShell / IDE terminal.
-2. **Temporary toggle (if an agent command is explicitly authorized):** Set `"enabled": false` under `"git-secret-guard"` in `.agents/hooks.json`, run the authorized operation, and immediately set `"enabled": true` (or remove `"enabled": false`) afterward.
+1. **Recommended — Run directly in your own terminal:** Antigravity's `PreToolUse` hook guards only agent `run_command` tool calls. When you explicitly intend to run a force-push, remote branch deletion, or destructive reset/clean, execute it directly in your own PowerShell / IDE terminal.
+2. **Temporary toggle:** If an explicitly authorized operation must run through an agent command, set `"enabled": false` under `"git-secret-guard"` in `.agents/hooks.json`, run the operation, and immediately re-enable `"enabled": true` afterward.

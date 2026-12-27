@@ -1,7 +1,7 @@
 # Database & SQL Migration Guide
 
-> **Last Updated:** 2026-12-27  
-> **Canonical Schema & Domain References:** [src/server/db/schema.ts](../src/server/db/schema.ts) · [GLOSSARY.md](../GLOSSARY.md) · [PROJECT_SPEC.md](../PROJECT_SPEC.md) · [docs/SECURITY.md](./SECURITY.md) · [ADR 0001](./adr/0001-realme-gt-neo-3-termux-primary-server.md) · [ADR 0002](./adr/0002-view-only-media-and-native-browser-pdf.md)
+> **Last Updated:** 2026-12-28  
+> **Canonical Schema & Domain References:** [src/server/db/schema.ts](../../src/server/db/schema.ts) · [GLOSSARY.md](../../GLOSSARY.md) · [PROJECT_SPEC.md](../../PROJECT_SPEC.md) · [AUTH_AND_SECURITY.md](../security/AUTH_AND_SECURITY.md) · [ADR 0001](../adr/0001-realme-gt-neo-3-termux-primary-server.md) · [ADR 0002](../adr/0002-view-only-media-and-native-browser-pdf.md)
 
 This guide documents how PostgreSQL schema definitions, version-controlled SQL migrations, and runtime database maintenance work across both the **Windows development environment** and the **autonomous Realme GT Neo 3 (Android 14 / Termux) production server** (as well as future conventional Linux hosts).
 
@@ -12,7 +12,7 @@ This guide documents how PostgreSQL schema definitions, version-controlled SQL m
 The project separates **development-time migration generation** from **production-time migration execution** so the production runtime stays 100% pure JavaScript with zero incompatible native Android `arm64-v8a` binaries (`S1`):
 
 - **Schema Authoring & SQL Generation (Windows Dev PC Only — `devDependencies`):**
-  - `drizzle-kit@0.31.11` reads [src/server/db/schema.ts](../src/server/db/schema.ts) via [drizzle.config.ts](../drizzle.config.ts) and generates deterministic PostgreSQL SQL files plus JSON schema snapshots into `drizzle/`.
+  - `drizzle-kit@0.31.11` reads [src/server/db/schema.ts](../../src/server/db/schema.ts) via [drizzle.config.ts](../../drizzle.config.ts) and generates deterministic PostgreSQL SQL files plus JSON schema snapshots into `drizzle/`.
   - `drizzle-kit` and `tsx` are strictly `devDependencies` and are **never** installed on the Realme GT Neo 3 production server (`npm ci --omit=dev`).
 - **Runtime Queries & Migration Execution (Dev & Production — `dependencies`):**
   - `drizzle-orm@0.45.4` + `pg@8.23.1` provide the typed query builder, `pg.Pool` connection pool, and Drizzle's pure-JS `migrate()` runtime runner (`drizzle-orm/node-postgres/migrator`).
@@ -25,16 +25,16 @@ The project separates **development-time migration generation** from **productio
 
 | Path | Role | Deployed to Production? |
 | :--- | :--- | :--- |
-| [src/server/db/schema.ts](../src/server/db/schema.ts) | Single source of truth for PostgreSQL enums, tables, foreign keys, `CHECK` constraints, indexes, Drizzle relations, and inferred TypeScript types | Compiled into `dist/server/db/schema.js` |
-| [src/server/db/client.ts](../src/server/db/client.ts) | Pure-JS `pg.Pool` factory, typed `AppDatabase` instance, bounded startup connectivity probe (`checkDatabaseConnection`), and graceful pool shutdown | Compiled into `dist/server/db/client.js` |
-| [src/server/db/migrate.ts](../src/server/db/migrate.ts) | Programmatic wrapper around `drizzle-orm/node-postgres/migrator` with PostgreSQL session advisory locking (`pg_advisory_lock`) to serialize concurrent callers safely | Compiled into `dist/server/db/migrate.js` |
-| [src/server/db/run-migrate.ts](../src/server/db/run-migrate.ts) | Standalone migration CLI (`max: 1` pool connection, DB-only Zod env validation via `loadDatabaseEnv()`, guaranteed pool close) | Compiled into `dist/server/db/run-migrate.js` |
-| [drizzle.config.ts](../drizzle.config.ts) | `drizzle-kit` configuration (`schema`, `out: "./drizzle"`, `dialect: "postgresql"`, `strict: true`, `verbose: true`) | No (Windows dev only) |
-| [drizzle/0000_initial_domain_schema.sql](../drizzle/0000_initial_domain_schema.sql) | Initial content/inbox domain migration (append-only once applied) | **Yes** (`drizzle/` is mandatory in prod) |
-| [drizzle/0001_add_auth_and_sessions.sql](../drizzle/0001_add_auth_and_sessions.sql) | Authentication, role catalog, single-`OWNER` invariant, and refresh-token session families migration | **Yes** |
-| [drizzle/meta/_journal.json](../drizzle/meta/_journal.json) | Ordered migration journal read by Drizzle's runtime migrator | **Yes** |
+| [src/server/db/schema.ts](../../src/server/db/schema.ts) | Single source of truth for PostgreSQL enums, tables, foreign keys, `CHECK` constraints, indexes, Drizzle relations, and inferred TypeScript types | Compiled into `dist/server/db/schema.js` |
+| [src/server/db/client.ts](../../src/server/db/client.ts) | Pure-JS `pg.Pool` factory, typed `AppDatabase` instance, bounded startup connectivity probe (`checkDatabaseConnection`), and graceful pool shutdown | Compiled into `dist/server/db/client.js` |
+| [src/server/db/migrate.ts](../../src/server/db/migrate.ts) | Programmatic wrapper around `drizzle-orm/node-postgres/migrator` with PostgreSQL session advisory locking (`pg_advisory_lock`) and error-preserving `release(unlockErr)` cleanup | Compiled into `dist/server/db/migrate.js` |
+| [src/server/db/run-migrate.ts](../../src/server/db/run-migrate.ts) | Standalone migration CLI (`max: 1` pool connection, DB-only Zod env validation via `loadDatabaseEnv()`, guaranteed pool close) | Compiled into `dist/server/db/run-migrate.js` |
+| [drizzle.config.ts](../../drizzle.config.ts) | `drizzle-kit` configuration (`schema`, `out: "./drizzle"`, `dialect: "postgresql"`, `strict: true`, `verbose: true`) | No (Windows dev only) |
+| [drizzle/0000_initial_domain_schema.sql](../../drizzle/0000_initial_domain_schema.sql) | Initial content/inbox domain migration (append-only once applied) | **Yes** (`drizzle/` is mandatory in prod) |
+| [drizzle/0001_add_auth_and_sessions.sql](../../drizzle/0001_add_auth_and_sessions.sql) | Authentication, role catalog, single-`OWNER` invariant, and refresh-token session families migration | **Yes** |
+| [drizzle/meta/_journal.json](../../drizzle/meta/_journal.json) | Ordered migration journal read by Drizzle's runtime migrator | **Yes** |
 | `drizzle/meta/0000_snapshot.json`, `drizzle/meta/0001_snapshot.json` | Schema snapshots used by `drizzle-kit` to diff future migrations | Included inside `drizzle/` |
-| [tests/db.integration.test.ts](../tests/db.integration.test.ts) | Automated Vitest integration suite validating migration idempotency, constraints, relations, and Fastify DB lifecycle against `TEST_DATABASE_URL` | No (Windows dev only) |
+| [tests/db.integration.test.ts](../../tests/db.integration.test.ts) | Automated Vitest integration suite validating migration idempotency, constraints, relations, and Fastify DB lifecycle against `TEST_DATABASE_URL` | No (Windows dev only) |
 
 ---
 
@@ -43,8 +43,8 @@ The project separates **development-time migration generation** from **productio
 ### Applied Migration History
 | Index | Tag | File | Summary |
 | :--- | :--- | :--- | :--- |
-| `0000` | `0000_initial_domain_schema` | [drizzle/0000_initial_domain_schema.sql](../drizzle/0000_initial_domain_schema.sql) | Creates 4 canonical content/inbox enums, 12 initial content/inbox domain tables, 6 foreign keys, 13 `CHECK` constraints, and 20 indexes (`a38cf1e`). |
-| `0001` | `0001_add_auth_and_sessions` | [drizzle/0001_add_auth_and_sessions.sql](../drizzle/0001_add_auth_and_sessions.sql) | Creates 2 auth enums (`role_name`, `refresh_session_status`), 4 auth tables (`users`, `roles`, `user_roles`, `refresh_token_sessions`), 5 foreign keys, 4 `CHECK` constraints, 8 indexes (including partial unique indexes `user_roles_single_owner_uidx` and `refresh_token_sessions_one_active_per_family_uidx`), and seeds the 4 static `roles` catalog entries with zero user accounts/passwords (Task 4). |
+| `0000` | `0000_initial_domain_schema` | [drizzle/0000_initial_domain_schema.sql](../../drizzle/0000_initial_domain_schema.sql) | Creates 4 canonical content/inbox enums, 12 initial content/inbox domain tables, 6 foreign keys, 13 `CHECK` constraints, and 20 indexes (`a38cf1e`). |
+| `0001` | `0001_add_auth_and_sessions` | [drizzle/0001_add_auth_and_sessions.sql](../../drizzle/0001_add_auth_and_sessions.sql) | Creates 2 auth enums (`role_name`, `refresh_session_status`), 4 auth tables (`users`, `roles`, `user_roles`, `refresh_token_sessions`), 5 foreign keys, 4 `CHECK` constraints, 8 indexes (including partial unique indexes `user_roles_single_owner_uidx` and `refresh_token_sessions_one_active_per_family_uidx`), and seeds the 4 static `roles` catalog entries with zero user accounts/passwords (`6e49f23`). |
 
 ### Current Schema Coverage (`0000` + `0001` — 16 Tables, 6 Enums)
 - **4 Content/Inbox Enums (`GLOSSARY.md`, `D1–D5`):**
@@ -61,26 +61,26 @@ The project separates **development-time migration generation** from **productio
   - Experience & Education: `experience_entries`, `education_entries`, `supporting_documents` (`ON DELETE CASCADE`, `mime_type = 'application/pdf'` `CHECK`).
   - Singletons (`id = 1` `CHECK`, direct updates without draft-versioning per `D2`): `primary_cv` (`0` rows = clean empty state, `mime_type = 'application/pdf'` `CHECK`), `site_profile` (`Home`, `About` bio, `Contact` links, default SEO).
   - Inbox: `contact_messages`.
-- **4 Authentication & Session Tables (`0001` — see [docs/SECURITY.md](./SECURITY.md)):**
+- **4 Authentication & Session Tables (`0001` — see [AUTH_AND_SECURITY.md](../security/AUTH_AND_SECURITY.md)):**
   - `users` — Normalized unique lowercase `email` (`CHECK`), `display_name`, Argon2id PHC `password_hash` (`CHECK` enforcing `$argon2id$v=19$%`), `is_active`.
   - `roles` — Static 4-row role catalog (`OWNER`, `ADMIN`, `EDITOR`, `VIEWER`); contains **no** user accounts or passwords.
   - `user_roles` — Composite PK `(user_id, role_name)` plus partial unique index `user_roles_single_owner_uidx` (`WHERE role_name = 'OWNER'`) enforcing the concurrency-safe single-`OWNER` invariant directly in PostgreSQL.
   - `refresh_token_sessions` — Opaque refresh-token family ledger storing only 64-char SHA-256 `token_hash` (`CHECK`), `family_id`, lineage pointers (`parent_session_id`, `replaced_by_session_id`), `status`, `expires_at > created_at` (`CHECK`), and partial unique index `refresh_token_sessions_one_active_per_family_uidx` (`WHERE status = 'active'`).
 
 ### Intentional Schema Boundaries & Future Migrations
-- **No Default Accounts in Migrations:** Migration `0001` populates only the 4 immutable role-definition rows in `roles`. Never insert default `users` or passwords in migrations or startup seeds; the first `OWNER` is created strictly via the deliberate `--bootstrap-owner` CLI ([docs/SECURITY.md](./SECURITY.md) Section 8).
-- **Upcoming v1 Migrations (Not Yet Created):** Tables for lightweight cookie-free built-in analytics (Task 9) will be added via a new forward-only migration (`0002_...`) when that task begins.
+- **No Default Accounts in Migrations:** Migration `0001` populates only the 4 immutable role-definition rows in `roles`. Never insert default `users` or passwords in migrations or startup seeds; the first `OWNER` is created strictly via the deliberate `--bootstrap-owner` CLI ([AUTH_AND_SECURITY.md](../security/AUTH_AND_SECURITY.md) Section 8).
+- **Upcoming v1 Migrations (Not Yet Created):** Tables for lightweight cookie-free built-in analytics and security audit logging (Task 10) will be added via a new forward-only migration (`0002_...`) when that task begins.
 - **Application-Enforced Invariants to Remember:**
   - `updated_at` columns default to `now()` on insert without a PostgreSQL `BEFORE UPDATE` trigger — application `UPDATE` statements must explicitly set `updatedAt: new Date()`.
-  - `project_assets.mime_type` allowlists (`image/*`, `video/mp4`, `video/webm`) are validated at upload time via magic-byte inspection (`file-type` in Task 5) rather than rigid SQL `CHECK` constraints.
+  - `project_assets.mime_type` allowlists (`image/*`, `video/mp4`, `video/webm`) are validated at upload time via magic-byte inspection (`file-type` in Task 6) rather than rigid SQL `CHECK` constraints.
   - Ensuring at most one `is_cover = true` asset per project is enforced at the CMS/media service layer (or via a future partial unique index if warranted).
 
 ---
 
 ## 4. Generating New Migrations (Windows Dev PC Only)
 
-1. Verify your schema change aligns with [GLOSSARY.md](../GLOSSARY.md) and [PROJECT_SPEC.md](../PROJECT_SPEC.md). If the change introduces a material domain or architectural change, discuss and confirm it with the project owner first.
-2. Edit [src/server/db/schema.ts](../src/server/db/schema.ts).
+1. Verify your schema change aligns with [GLOSSARY.md](../../GLOSSARY.md) and [PROJECT_SPEC.md](../../PROJECT_SPEC.md). If the change introduces a material domain or architectural change, discuss and confirm it with the project owner first.
+2. Edit [src/server/db/schema.ts](../../src/server/db/schema.ts).
 3. Generate the next SQL migration and snapshot:
    ```powershell
    npm run db:generate -- --name <descriptive_snake_case_name>
@@ -110,7 +110,7 @@ Never apply a generated SQL migration blindly. Inspect `drizzle/XXXX_<name>.sql`
 ## 6. Applying Migrations in Development (Windows PC)
 
 ### Local Environment Boundaries
-- Credentials live strictly in the gitignored local `.env` file (see [.env.example](../.env.example) for required keys — never commit `.env` or print credentials in docs/logs).
+- Credentials live strictly in the gitignored local `.env` file (see [.env.example](../../.env.example) for required keys — never commit `.env` or print credentials in docs/logs).
 - Local Windows development uses the existing optional `portfolio-dev-postgres` container (`127.0.0.1:55432`) with two dedicated databases:
   - `DATABASE_URL` -> `personal_portfolio_dev` (local development)
   - `TEST_DATABASE_URL` -> `personal_portfolio_test` (isolated Vitest integration tests)
@@ -195,13 +195,13 @@ docker exec -i portfolio-dev-postgres psql -U portfolio_user -d personal_portfol
 docker exec -i portfolio-dev-postgres psql -U portfolio_user -d personal_portfolio_dev -c "\dt public.*"
 ```
 
-Compare the number of rows and `created_at` values in `drizzle.__drizzle_migrations` against the `"when"` entries in [drizzle/meta/_journal.json](../drizzle/meta/_journal.json).
+Compare the number of rows and `created_at` values in `drizzle.__drizzle_migrations` against the `"when"` entries in [drizzle/meta/_journal.json](../../drizzle/meta/_journal.json).
 
 ---
 
 ## 9. Backup & Recovery Considerations
 
-Consistent with `Q2.4` and [ADR 0001](./adr/0001-realme-gt-neo-3-termux-primary-server.md), v1 uses **native local PostgreSQL tooling** rather than external cloud backup services, keeping procedures portable between Termux and conventional Linux servers.
+Consistent with `Q2.4` and [ADR 0001](../adr/0001-realme-gt-neo-3-termux-primary-server.md), v1 uses **native local PostgreSQL tooling** rather than external cloud backup services, keeping procedures portable between Termux and conventional Linux servers.
 
 ### Pre-Migration Local Backup (Native `pg_dump`)
 Store backups **outside** the Git repository (e.g., `~/backups/portfolio-db/`) and prune old dumps periodically to respect smartphone storage:
@@ -234,6 +234,6 @@ Binary media files (`Project Assets`, `Project Presentations`, `Supporting Docum
 
 1. **Prefer Additive ("Expand & Contract") Changes:** Add new nullable columns or columns with safe defaults first, migrate application reads/writes, backfill existing rows if needed, and only drop obsolete columns in a subsequent migration after deployment stability is confirmed.
 2. **Avoid Long Table Locks:** Keep migrations concise and avoid unnecessary full-table rewrites on populated tables; test every new migration against `personal_portfolio_test` before applying to `personal_portfolio_dev` or production.
-3. **Keep Domain & Schema Synchronized:** Every new enum, table, or column must use canonical terminology from [GLOSSARY.md](../GLOSSARY.md) and match confirmed requirements in [PROJECT_SPEC.md](../PROJECT_SPEC.md).
-4. **Update Integration Tests with Every Schema Change:** Whenever a migration adds constraints, FKs, or tables, extend [tests/db.integration.test.ts](../tests/db.integration.test.ts) to test both valid writes and constraint rejections.
+3. **Keep Domain & Schema Synchronized:** Every new enum, table, or column must use canonical terminology from [GLOSSARY.md](../../GLOSSARY.md) and match confirmed requirements in [PROJECT_SPEC.md](../../PROJECT_SPEC.md).
+4. **Update Integration Tests with Every Schema Change:** Whenever a migration adds constraints, FKs, or tables, extend [tests/db.integration.test.ts](../../tests/db.integration.test.ts) to test both valid writes and constraint rejections.
 5. **Preserve Portability:** Stick to standard PostgreSQL features supported across PostgreSQL 17 (Windows dev) and PostgreSQL 18 (Realme GT Neo 3 Termux prod) without vendor-locked cloud extensions.
