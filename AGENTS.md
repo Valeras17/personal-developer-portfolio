@@ -40,8 +40,11 @@ This file defines the project-wide rules governing how AI agents work in `person
 - **Confirmed Autonomous Primary Hosting Target:** The owner's Realme GT Neo 3 smartphone (Android 14 / native Termux packages & processes, dedicated non-root baseline with Cloudflare Tunnel) is the confirmed autonomous production server storing and running the entire app, PostgreSQL 18 database, uploaded media/PDFs, and rotating logs independently of the Windows PC. Do not replace it with cloud hosting or a VPS; do not require root, Docker, or external databases/storage for production; absence of root must not block implementation.
 - **Dev/Build vs. Production Separation:** Treat the Windows PC strictly as a development and build environment (never a runtime dependency for production).
 - **Mandatory Portability:** Keep the architecture cleanly portable to a conventional Linux server or mini-PC using standard native tooling without requiring Docker or a rewrite.
-- **No Premature Lock-In:** Do not finalize stack, database, or directory scaffolding until discovery confirms requirements and technical recommendations are approved.
-- *(Code structure, linting, and architectural boundaries will be added here once the technology stack is approved.)*
+- **Modular Monolith Boundaries (S1 & Task 1):**
+  - Keep backend server code in `src/server/` (`config/`, `logging/`, `modules/<domain>/`) and Astro 7 SSR / React 19 UI in `src/web/` (`layouts/`, `styles/`, `components/`, `pages/`).
+  - Integrate Astro into Fastify strictly via the official `@astrojs/node` middleware adapter (`astro.config.mjs` with `passthroughImageService()`).
+  - Keep production `dependencies` strictly free of incompatible native Android `arm64-v8a` binaries (verify `npm ci --omit=dev` cleanly separates build-time `devDependencies` from production runtime `dependencies`).
+  - Pin exact package versions in `package.json` and run `npm run typecheck`, `npm run build`, and `npm test` after logical changes.
 
 ---
 

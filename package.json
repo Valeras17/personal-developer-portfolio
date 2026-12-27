@@ -1,0 +1,44 @@
+{
+  "name": "personal-developer-portfolio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Personal Full Stack Developer Portfolio — single-process modular monolith (Fastify 5 + Astro 7 SSR + React 19)",
+  "engines": {
+    "node": ">=24.0.0 <25.0.0"
+  },
+  "scripts": {
+    "dev:web": "astro dev",
+    "dev:server": "tsx watch src/server/main.ts",
+    "build:web": "astro build",
+    "build:server": "tsc -p tsconfig.server.json",
+    "build": "npm run build:web && npm run build:server",
+    "start": "node dist/server/main.js",
+    "typecheck:server": "tsc -p tsconfig.server.json --noEmit",
+    "typecheck:web": "astro check",
+    "typecheck": "npm run typecheck:server && npm run typecheck:web",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fastify/middie": "9.4.1",
+    "@fastify/static": "11.0.0",
+    "fastify": "5.12.10",
+    "pino": "10.4.0",
+    "pino-roll": "4.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@astrojs/node": "11.2.2",
+    "@astrojs/react": "7.1.11",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "astro": "7.5.3",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

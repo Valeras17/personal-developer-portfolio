@@ -6,7 +6,7 @@ A visually immersive, space-inspired personal Full Stack Developer Portfolio wit
 
 ## Project Status
 
-- **Current Phase:** Preparation Complete (`V.A.L.E.R.A. Forge` Complete: Q1–Q17, D1–D6, Read-Only Phone Inventory, and S1–S5 Approved & Verified — Ready for Implementation).
+- **Current Phase:** Implementation — Development Task 1 Complete (Initial Modular Monolith Tracer Bullet Verified on Windows Dev PC; ready for Task 2: Database Layer & Domain Schema).
 - **Key Confirmed Scope for v1:**
   - **Target Audience:** (A) HR & recruiters, (B) Technical specialists & employers, (C) Potential clients.
   - **Public Sections (6):** `Home`, `Projects` (+ `Project Details`), `About` (with Skills & Experience), `Education` (with supporting PDF documents), `CV` (single primary PDF viewed natively in browser), and `Contact` (links + contact form).
@@ -17,22 +17,69 @@ A visually immersive, space-inspired personal Full Stack Developer Portfolio wit
 
 ---
 
-## Technology Stack (Approved Direction — S1; Exact Versions To Be Pinned During Environment Setup)
+## Technology Stack (Pinned & Verified — Task 1 Baseline)
 
-- **Runtime & Language:** Node.js 24 LTS + TypeScript (strict)
-- **Backend / Modular Monolith Host:** Fastify 5 (single Node.js production process behind existing Nginx + Cloudflare Tunnel)
-- **Database & ORM:** PostgreSQL 18 + Drizzle ORM + `pg` (100% pure JS/TS production runtime running autonomously on the phone; no Docker required; Windows PC is strictly for development, building, and deploying updates)
-- **Public SSR & Interactive UI:** Astro 7 (`@astrojs/node` official middleware mode inside Fastify, with `passthroughImageService()` to avoid native `sharp` runtime binaries on Termux) + React 19 (interactive islands & Admin CMS)
-- **Styling & Motion:** Modern CSS, CSS Modules, CSS-variable design tokens (no mandatory Tailwind CSS v4) + GSAP 3 (selected plugins only)
+- **Runtime & Language:** Node.js `24` LTS (`>=24.0.0 <25.0.0`), ESM, TypeScript `6.0.3` (strict)
+- **Production Runtime `dependencies` (100% pure JS — `0` native `.node`/`.gyp` binaries verified under `npm ci --omit=dev`):**
+  - `fastify@5.12.10`, `@fastify/middie@9.4.1`, `@fastify/static@11.0.0` (single-process modular monolith host)
+  - `pino@10.4.0`, `pino-roll@4.0.0` (local structured rotating logging with secret redaction)
+  - `zod@4.6.7` (strict environment and schema validation)
+  - `react@19.3.1`, `react-dom@19.3.1` (interactive islands and upcoming Admin CMS)
+- **Build-Time & Dev-Only `devDependencies` (Windows dev/build machine only — never installed on Realme GT Neo 3):**
+  - `astro@7.5.3`, `@astrojs/node@11.2.2` (`mode: "middleware"`), `@astrojs/react@7.1.11`, `@astrojs/check@0.9.12`
+  - `typescript@6.0.3`, `@types/node@24.19.5`, `@types/react@19.3.4`, `@types/react-dom@19.3.0`, `vitest@5.1.2`, `tsx@4.23.16`
+  - Astro uses `passthroughImageService()` (avoiding `sharp` at runtime) and inlines its pure-JS internal helpers during `astro build` so `dist/` executes under `npm ci --omit=dev`.
+- **Styling & Motion:** Modern CSS, CSS Modules, CSS-variable design tokens (Light/Dark + `prefers-reduced-motion`); GSAP 3 (selected plugins only — to be added in the public UI/motion task).
+- **Upcoming Verified Database Stack (Task 2 — not yet wired in Task 1):** PostgreSQL `18` + `drizzle-orm@0.45.4` + `pg@8.23.1` + `drizzle-kit@0.31.11` (verified pure JS/TS).
 - **Presentations (S2 — Approved):** PDF-only in v1 using standard browser PDF viewing (no `Reveal.js`, Markdown/HTML presentations, iframe-based interactive rendering, or server-side conversion; `allowDownload` controls downloading the original uploaded PDF).
 
 *(Development-time Agent Skills `S3` live in `.agents/skills/`, the `PreToolUse` safety hook `S4` lives in `.agents/hooks.json`, and existing Context7 MCP + native Antigravity subagents cover `S5` — all strictly development-time on Windows, never deployed to the Realme GT Neo 3 server; see [PROJECT_SPEC.md](./PROJECT_SPEC.md).)*
 
 ---
 
-## Setup, Run & Testing
+## Setup, Run & Testing (Windows Development Environment)
 
-*Not yet initialized — application scaffolding will begin after requirements sign-off, capability research, and component approval are complete.*
+```powershell
+# 1. Install development and runtime dependencies on the Windows dev machine
+npm install
+
+# 2. Copy the environment template (never commit .env)
+Copy-Item .env.example .env
+
+# 3. Verify TypeScript (server) and Astro/React (web) types
+npm run typecheck
+
+# 4. Build Astro SSR web bundle (dist/web/) and Fastify server (dist/server/)
+npm run build
+
+# 5. Run automated tests (env validation, secret redaction, log rotation, Fastify + Astro SSR)
+npm test
+
+# 6. Run the compiled single-process server locally
+npm start
+```
+
+- **Production Deployment Footprint (Autonomous Realme GT Neo 3 — Termux):** Deploy only `dist/`, `package.json`, `package-lock.json`, and a server-local `.env`, then install production dependencies via `npm ci --omit=dev` and start with `node dist/server/main.js` (no Docker, no PC runtime dependency).
+
+---
+
+## Repository Structure
+
+```text
+src/
+├── server/                 # Fastify 5 single-process modular monolith
+│   ├── main.ts             # Entrypoint & graceful shutdown
+│   ├── app.ts              # Fastify factory + official @astrojs/node middleware
+│   ├── config/env.ts       # Zod-validated environment configuration
+│   ├── logging/logger.ts   # Pino + pino-roll local rotation & secret redaction
+│   └── modules/health/     # Modular domain boundary (GET /api/health)
+└── web/                    # Astro 7 SSR public frontend + React 19 islands
+    ├── layouts/            # Semantic HTML5 layout + SEO/Open Graph meta
+    ├── styles/             # CSS-variable Light/Dark tokens & global base
+    ├── components/         # React 19 islands + CSS Modules
+    └── pages/              # Public SSR pages
+tests/                      # Vitest unit and integration tests
+```
 
 ---
 

@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2024"],
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "rootDir": "src/server",
+    "outDir": "dist/server",
+    "sourceMap": false,
+    "declaration": false
+  },
+  "include": ["src/server/**/*"],
+  "exclude": ["node_modules", "dist", "src/web", "tests"]
+}
