@@ -1,6 +1,6 @@
 # Project Specification — Personal Developer Portfolio
 
-> **Status:** Preparation Complete (`V.A.L.E.R.A. Forge` Complete: Discovery Q1–Q17, Domain Refinement D1–D6, Read-Only Phone Inventory, and Technical Selections S1–S5 Confirmed & Verified — Ready for Implementation)  
+> **Status:** Implementation In Progress — Tasks 1–3 Complete (Modular Monolith Core, PostgreSQL + Drizzle ORM Layer, Living Project Trackers, Database Migration Guide & Safe GitHub Remote Integration Verified; Ready for Task 4)  
 > **Last Updated:** 2026-12-27  
 > **Decision Policy:** Items in Sections 1 and 5 are **Confirmed** by the project owner. Preliminary research and deferred technical choices remain clearly separated and are **never** treated as approved decisions until explicitly selected. Legacy requirements from [Developer Portfolio- promt (2).md](./Developer%20Portfolio-%20promt%20%282%29.md) are historical reference material only; all legacy Universal AI Development Toolkit instructions are excluded.
 
@@ -248,9 +248,11 @@ Completed read-only via ADB (`run-as com.termux`, without root access). **Strict
 
 ## 3. Remaining Implementation-Stage Technical Items
 
-V.A.L.E.R.A. Forge preparation is complete: product requirements (**Q1–Q17**), domain model (**D1–D6**, [GLOSSARY.md](./GLOSSARY.md), [ADR 0001](./docs/adr/0001-realme-gt-neo-3-termux-primary-server.md), [ADR 0002](./docs/adr/0002-view-only-media-and-native-browser-pdf.md)), read-only Realme GT Neo 3 inventory (Section 2.2), and technical/environment selections (**S1–S5**) are all confirmed and verified. The following items will be handled during implementation:
+V.A.L.E.R.A. Forge preparation is complete (`Q1–Q17`, `D1–D6`, `S1–S5`, read-only phone inventory), and **Tasks 1–3** (core modular monolith, PostgreSQL + Drizzle ORM layer with initial schema migration `0000`, living trackers in [TASKS.md](./TASKS.md) / [FEATURES.md](./FEATURES.md) / [BUGS.md](./BUGS.md), [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md), and safe GitHub remote integration) are established. The following implementation-stage items remain tracked for upcoming tasks:
 
 - **Exact Dependency Pinning & Compatibility Check (S1 #8):** Tasks 1–2 baseline packages are pinned and verified in `package.json` (`fastify@5.12.10`, `@fastify/middie@9.4.1`, `@fastify/static@11.0.0`, `drizzle-orm@0.45.4`, `pg@8.23.1`, `pino@10.4.0`, `pino-roll@4.0.0`, `zod@4.6.7`, `react@19.3.1`, `react-dom@19.3.1` in production `dependencies` with `0` native binaries and `0` prod vulnerabilities under `npm ci --omit=dev`; `astro@7.5.3`, `@astrojs/node@11.2.2`, `@astrojs/react@7.1.11`, `@astrojs/check@0.9.12`, `drizzle-kit@0.31.11`, `@types/pg@8.23.1`, `typescript@6.0.3`, `@types/node@24.19.5`, `vitest@5.1.2`, `tsx@4.23.16` in build/dev `devDependencies`). Upcoming task packages (`gsap@3.15.1`, `file-type@22.4.0`, `@fastify/multipart`, `@fastify/cookie`, `@fastify/helmet`, `@fastify/rate-limit`) will be pinned when their respective tasks begin.
+- **Incremental Schema Evolution:** Follow [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md) when adding upcoming v1 schema migrations (e.g., `Owner` auth/sessions in Task 4 and lightweight cookie-free analytics in Task 9).
+- **Public SEO & Search Visibility Implementation & Audit (`F-SEO-01`–`F-SEO-08`):** Implement and verify crawling/indexing controls (`noindex` for admin/technical routes), clean canonical URL structure, titles/metadata, dynamic `sitemap.xml` (published content only) & `robots.txt`, Schema.org structured data, Open Graph previews, accessibility & Core Web Vitals (using `web-quality-audit`), Astro SSR rendering performance, and non-blocking international SEO readiness (`hreflang` / localized routing extensible for v2+ per Q14).
 - **On-Device Production Run Verification (S1 #4):** Verify that the actual compiled production build runs autonomously on the Realme GT Neo 3 under non-root Termux (Node 24 + PostgreSQL 18.6) with zero incompatible native Android `arm64-v8a` runtime binaries before v1 is considered complete.
 - **Optional Future Enhancement — Free Permanent Hostname / Domain:** Cloudflare Tunnel runs without requiring a paid domain; a free permanent hostname may be configured later via `PUBLIC_SITE_URL`.
 
@@ -263,7 +265,7 @@ Every portfolio item from [Developer Portfolio- promt (2).md](./Developer%20Port
 | Legacy Item | v1 Disposition | Decision Reference |
 | :--- | :--- | :--- |
 | Universal AI Development Toolkit | **Excluded** (ignored per owner instruction) | Project kickoff |
-| Academic strict MERN / MongoDB requirement | **Dropped** (stack/DB selection open) | Q1 |
+| Academic strict MERN / MongoDB requirement | **Dropped** (replaced by approved S1 stack: Fastify 5 + Astro 7 + React 19 + PostgreSQL 18 + Drizzle ORM) | Q1, S1 |
 | Public sections (Home, Projects + Details, About w/ Skills & Experience, Education, CV, Contact) | **Confirmed for v1** | Q5 |
 | Publications / Blog (CMS discrepancy) | **Excluded from v1** (possible v2+) | Q5 |
 | Images, short MP4/WebM videos, PDF presentations (no server-side conversion) | **Confirmed for v1** (strict quotas, inline viewing; PDF-only presentations in v1, interactive formats deferred to v2+) | Q6, Q8, S2 |

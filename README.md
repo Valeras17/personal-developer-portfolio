@@ -6,7 +6,7 @@ A visually immersive, space-inspired personal Full Stack Developer Portfolio wit
 
 ## Project Status
 
-- **Current Phase:** Implementation — Development Task 2 Complete (PostgreSQL + Drizzle ORM Database Layer & Initial Domain Schema Verified on Windows Dev PC).
+- **Current Phase:** Implementation — Development Tasks 1–3 Complete (Core Modular Monolith, PostgreSQL + Drizzle ORM Layer, Living Project Trackers, Database Migration Guide & Safe GitHub Remote Integration Verified; Ready for Task 4).
 - **Key Confirmed Scope for v1:**
   - **Target Audience:** (A) HR & recruiters, (B) Technical specialists & employers, (C) Potential clients.
   - **Public Sections (6):** `Home`, `Projects` (+ `Project Details`), `About` (with Skills & Experience), `Education` (with supporting PDF documents), `CV` (single primary PDF viewed natively in browser), and `Contact` (links + contact form).
@@ -66,6 +66,8 @@ npm start
 
 ### Database Configuration & Migrations
 
+*(For the complete SQL migration workflow, review checklist, status inspection, backup/recovery commands, and safe schema evolution practices, see [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md).)*
+
 - **Architecture (`src/server/db/`):** Pure-JS `pg.Pool` + Drizzle ORM (`schema.ts`, `client.ts`, `migrate.ts`, `run-migrate.ts`) integrated into Fastify's `onClose` graceful shutdown lifecycle and cleanly separated from domain modules (`src/server/modules/`). Version-controlled SQL migrations live in `drizzle/`.
 - **Environment Variables (see [.env.example](./.env.example)):**
   - `DATABASE_URL` — PostgreSQL connection URL (required when `NODE_ENV !== "test"`).
@@ -108,11 +110,16 @@ tests/                      # Vitest unit, SSR, and PostgreSQL integration tests
 
 | Document | Purpose |
 | :--- | :--- |
-| [PROJECT_SPEC.md](./PROJECT_SPEC.md) | Canonical project specification: confirmed requirements (Q1–Q17), preliminary technical research, legacy disposition table, and confirmed v1 success criteria. |
+| [TASKS.md](./TASKS.md) | Master living task and progress tracker (completed stages/tasks, verification results, commits, planned roadmap, and blockers). |
+| [FEATURES.md](./FEATURES.md) | Living feature backlog separating confirmed v1 features (including dedicated SEO & Search Visibility requirements), deferred v2+ items, and unapproved proposals. |
+| [BUGS.md](./BUGS.md) | Living defect and regression tracker recording verified bugs, reproduction steps, severity, status, and linked fixes/commits. |
+| [PROJECT_SPEC.md](./PROJECT_SPEC.md) | Canonical project specification: confirmed requirements (Q1–Q17), domain refinement (D1–D6), technical selections (S1–S5), phone inventory, legacy disposition, and confirmed v1 success criteria. |
 | [GLOSSARY.md](./GLOSSARY.md) | Canonical domain terminology refined during `grill-with-docs` (`domain-modeling`). |
+| [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md) | Complete PostgreSQL + Drizzle ORM migration guide (generation, review, dev/prod execution, status inspection, backup/recovery, and schema evolution). |
 | [ADR 0001: Primary Smartphone Server](./docs/adr/0001-realme-gt-neo-3-termux-primary-server.md) | Architecture Decision Record for hosting v1 on the dedicated non-root Realme GT Neo 3 (Termux + Cloudflare Tunnel) with Linux portability. |
 | [ADR 0002: View-Only Media & Browser PDF](./docs/adr/0002-view-only-media-and-native-browser-pdf.md) | Architecture Decision Record for view-only media, standard browser PDF display, no server-side conversion, and server-enforced presentation download permissions. |
-| [AGENTS.md](./AGENTS.md) | Operating rules and conventions governing AI agents working in this repository. |
+| [AGENTS.md](./AGENTS.md) | Operating rules, tracker maintenance rules, capability assessment rules, and Git/hook conventions governing AI agents in this repository. |
+| [docs/HANDOFF.md](./docs/HANDOFF.md) | Condensed cross-session context transfer summary reflecting current repository, database, Git remote, and task boundaries. |
 | [V.A.L.E.R.A. Forge.md](./V.A.L.E.R.A.%20Forge.md) | Primary preparation workflow guiding discovery, documentation, research, and environment setup. |
 | [Developer Portfolio- promt (2).md](./Developer%20Portfolio-%20promt%20%282%29.md) | Historical reference specification for portfolio ideas only (non-binding; legacy Toolkit sections excluded). |
 | [Safety Hook Guide](./.agents/hooks/README.md) | Documentation for the development-time `PreToolUse` `git-secret-guard` hook (what is blocked, allowed workflows, and authorized override procedure). |
