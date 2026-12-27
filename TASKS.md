@@ -1,8 +1,8 @@
 # Project Tasks & Progress Tracker (`TASKS.md`)
 
 > **Last Updated:** 2026-12-27  
-> **Active Branch:** `master` (local repository; `origin` configured to `https://github.com/Valeras17/personal-developer-portfolio.git`, no unapproved pushes)  
-> **Canonical Sources of Truth:** [PROJECT_SPEC.md](./PROJECT_SPEC.md) · [GLOSSARY.md](./GLOSSARY.md) · [ADR 0001](./docs/adr/0001-realme-gt-neo-3-termux-primary-server.md) · [ADR 0002](./docs/adr/0002-view-only-media-and-native-browser-pdf.md) · [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md)
+> **Active Branch:** `main` (renamed from `master`; `origin` configured to `https://github.com/Valeras17/personal-developer-portfolio.git`, no unapproved pushes)  
+> **Canonical Sources of Truth:** [PROJECT_SPEC.md](./PROJECT_SPEC.md) · [GLOSSARY.md](./GLOSSARY.md) · [ADR 0001](./docs/adr/0001-realme-gt-neo-3-termux-primary-server.md) · [ADR 0002](./docs/adr/0002-view-only-media-and-native-browser-pdf.md) · [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md) · [docs/SECURITY.md](./docs/SECURITY.md)
 
 This file tracks completed, in-progress, planned, and blocked work across the repository. Technical specifications and domain definitions remain in the canonical documents linked above rather than being duplicated here.
 
@@ -16,8 +16,8 @@ This file tracks completed, in-progress, planned, and blocked work across the re
 | **Prep B (Stages 8–15)** | Phone Inventory (Read-Only), Technical Selections (`S1–S5`), Skills & Safety Hook | Completed | `5ad9693` |
 | **Task 1** | Application Foundation — Fastify 5 + Astro 7 SSR + React 19 Modular Monolith | Completed | `fd423c2` |
 | **Task 2** | Database Foundation — PostgreSQL + Drizzle ORM Layer & Initial Domain Schema | Completed | `a38cf1e` |
-| **Task 3** | Project Management Docs, Database Migration Guide & Safe GitHub Integration | Completed | *(Task 3 local checkpoint — see `git log`)* |
-| **Task 4** | Owner Authentication, Sessions & Core Security Hardening | Planned | — |
+| **Task 3** | Project Management Docs, Database Migration Guide & Safe GitHub Integration | Completed | `2fce0af` |
+| **Task 4** | Owner Authentication, Sessions & Core Security Hardening | Completed | *(Task 4 checkpoint — see `git log`)* |
 | **Task 5** | Local Private Media Storage, Validation, Streaming & Viewing Policy | Planned | — |
 | **Task 6** | Admin CMS API, React 19 Structured CMS UI & Contact Inbox | Planned | — |
 | **Task 7** | Public SSR Portfolio Pages, Space-Inspired Design System & GSAP 3 Choreography | Planned | — |
@@ -89,24 +89,39 @@ This file tracks completed, in-progress, planned, and blocked work across the re
   - `npm run build`: passed (`astro build` + `tsc -p tsconfig.server.json`).
   - `npm test`: passed (`4/4` test files, `13/13` tests).
   - `git ls-remote origin`: passed (exit `0`, empty remote confirmed).
-- **Related Commit & Docs:** Committed as local Task 3 checkpoint on `master` (not pushed; see `git log -n 1`); [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md), [FEATURES.md](./FEATURES.md), [BUGS.md](./BUGS.md), [docs/HANDOFF.md](./docs/HANDOFF.md).
-- **Next Steps:** Owner decides whether to push `master` or rename locally to `main` before manual first push; then begin **Task 4**.
+- **Related Commit & Docs:** `2fce0af` (`docs(workflow): add project trackers, DB migration guide, and configure GitHub origin`; local branch subsequently renamed from `master` to `main`); [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md), [FEATURES.md](./FEATURES.md), [BUGS.md](./BUGS.md), [docs/HANDOFF.md](./docs/HANDOFF.md).
+- **Next Steps:** Local branch renamed to `main` (ready for owner's manual first push when desired); proceed with **Task 4**.
+
+### Task 4 — Owner Authentication, Sessions & Core Security Hardening
+- **Status:** Completed (`2026-12-27`, independently reviewed & hardened)
+- **Objectives:**
+  1. Implement 4-role database model (`users`, `roles`, `user_roles`, `refresh_token_sessions`) with concurrency-safe single-`OWNER` enforcement via forward-only Drizzle migration `0001`.
+  2. Implement Argon2id password hashing without native npm binaries, 15-minute strict HS256 access JWTs, 7-day opaque cookie-only refresh tokens with rotation, token-family tracking, concurrency-safe locking, and reuse-triggered family revocation.
+  3. Expose `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, and `GET /api/auth/me` with explicit CSRF origin/Fetch Metadata validation, collision-safe bounded in-memory login rate limiting, `@fastify/helmet`, and `@fastify/cookie`.
+  4. Implement deliberate `--bootstrap-owner` CLI with hidden TTY password input and zero automatic `OWNER` creation on startup, HTTP, or migrations.
+  5. Complete independent security & standards review, fix all High/Medium/Low findings, verify end-to-end, and publish to `origin/main`.
+- **Implementation Results & Security Review Fixes:**
+  - Verified Node.js `>= 24.7.0` (`24.22.1` locally, OpenSSL `3.5.9`) built-in async `node:crypto.argon2` against RFC 9106 Section 5.3 + fixed KAT PHC vector (`0` native npm addons, `0` WASM); added startup `assertArgon2idSupported()` self-check and precomputed synthetic dummy hash; tightened `package.json` `engines.node` to `>=24.7.0 <25.0.0`.
+  - Generated and applied migration [drizzle/0001_add_auth_and_sessions.sql](./drizzle/0001_add_auth_and_sessions.sql) to `personal_portfolio_dev` and `personal_portfolio_test`, adding partial unique indexes `user_roles_single_owner_uidx` and `refresh_token_sessions_one_active_per_family_uidx` plus static 4-role catalog rows (zero user accounts/passwords).
+  - Hardened [src/server/db/migrate.ts](./src/server/db/migrate.ts) with PostgreSQL session advisory locking (`pg_advisory_lock`) and error-preserving `release(unlockErr)` cleanup.
+  - Hardened `TRUST_PROXY` in [src/server/config/env.ts](./src/server/config/env.ts) (rejecting wildcard `"true"`, defaulting to `false`, recommending `"loopback"` behind local Nginx/`cloudflared`), upgraded [src/server/modules/auth/rate-limiter.ts](./src/server/modules/auth/rate-limiter.ts) to atomic TOCTOU-free `acquireAttempt()` + two-tier probe/protected bounded stores + global Argon2id concurrency cap + non-wiping IP count on `commitSuccess()`, hardened CSRF `rawHeaders` duplicate checks & `Sec-Fetch-Mode` allowlist, fixed `BUG-001` (URL query/fragment/userinfo redaction + `DrizzleQueryError` parameter stripping in [src/server/logging/logger.ts](./src/server/logging/logger.ts)), and prevented false `refresh_token_reuse_detected` alerts on logged-out/expired retries.
+- **Tests & Verification:**
+  - `npx drizzle-kit check`: passed (`Everything's fine`).
+  - `npm run typecheck` (`tsc` + `astro check`): passed (`5 files: 0 errors, 0 warnings, 0 hints`).
+  - `npm run build` (`astro build` + `tsc -p tsconfig.server.json`): passed.
+  - `npm test` (`vitest run`): passed (`6/6` test files, `33/33` tests, including [tests/auth.unit.test.ts](./tests/auth.unit.test.ts) and real PostgreSQL [tests/auth.integration.test.ts](./tests/auth.integration.test.ts) + migration `0001` constraint rejections in [tests/db.integration.test.ts](./tests/db.integration.test.ts)).
+  - Isolated production smoke test (`npm ci --omit=dev`): `0` native `.node`/`.gyp`/`.so`/`.dll`/`.dylib` files, `0` prod vulnerabilities, `npm run db:migrate:prod` passed, `node dist/server/main.js` (`NODE_ENV=production`, `TRUST_PROXY=loopback`) served `/api/health` (`200`), `/` (`200`), and `/api/auth/me` (`401`).
+- **Related Docs:** [docs/SECURITY.md](./docs/SECURITY.md), [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md), [BUGS.md](./BUGS.md) (`BUG-001`).
 
 ---
 
 ## Current / In-Progress Task
 
-*No task is currently in progress — ready to start **Task 4 — Owner Authentication, Sessions & Core Security Hardening**.*
+*Transitioning to Task 5 Phase B–E (workflow enforcement, documentation refactoring, visitor activity backlog, and Git governance).*
 
 ---
 
 ## Planned Tasks (v1 Roadmap)
-
-### Task 4 — Owner Authentication, Sessions & Core Security Hardening
-- **Status:** Planned
-- **Objectives:** Implement single-`Owner` authentication (`node:crypto` `scrypt` password hashing), server-side sessions with HTTP-only/SameSite cookies, CSRF protection, login brute-force rate limiting, security headers (`@fastify/helmet`, `@fastify/cookie`, `@fastify/rate-limit`), and the corresponding Drizzle SQL migration (`0001_...`).
-- **Requirements & Features:** `Q10`, `F-AUTH-01`–`F-AUTH-03` in [FEATURES.md](./FEATURES.md).
-- **Dependencies:** Task 3 complete.
 
 ### Task 5 — Local Private Media Storage, Validation, Streaming & Viewing Policy
 - **Status:** Planned

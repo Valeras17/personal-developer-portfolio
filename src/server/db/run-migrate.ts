@@ -1,4 +1,4 @@
-import { loadEnv } from "../config/env.js";
+import { loadDatabaseEnv } from "../config/env.js";
 import { closeDatabaseClient, createDatabaseClient } from "./client.js";
 import { runMigrations } from "./migrate.js";
 
@@ -7,10 +7,7 @@ import { runMigrations } from "./migrate.js";
  * and autonomous Termux production (`npm run db:migrate:prod`) without `drizzle-kit`.
  */
 async function main(): Promise<void> {
-  const env = loadEnv();
-  if (!env.DATABASE_URL) {
-    throw new Error("DATABASE_URL is required to run database migrations");
-  }
+  const env = loadDatabaseEnv();
 
   const client = createDatabaseClient({
     connectionString: env.DATABASE_URL,

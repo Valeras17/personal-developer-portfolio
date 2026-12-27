@@ -6,7 +6,7 @@ A visually immersive, space-inspired personal Full Stack Developer Portfolio wit
 
 ## Project Status
 
-- **Current Phase:** Implementation — Development Tasks 1–3 Complete (Core Modular Monolith, PostgreSQL + Drizzle ORM Layer, Living Project Trackers, Database Migration Guide & Safe GitHub Remote Integration Verified; Ready for Task 4).
+- **Current Phase:** Implementation — Development Task 4 Complete (Owner Authentication, Argon2id, HS256 JWT, Cookie-Only Refresh Rotation/Reuse Detection, CSRF Protection, TOCTOU-Safe Login Rate Limiting & `--bootstrap-owner` CLI Verified and Independently Reviewed).
 - **Key Confirmed Scope for v1:**
   - **Target Audience:** (A) HR & recruiters, (B) Technical specialists & employers, (C) Potential clients.
   - **Public Sections (6):** `Home`, `Projects` (+ `Project Details`), `About` (with Skills & Experience), `Education` (with supporting PDF documents), `CV` (single primary PDF viewed natively in browser), and `Contact` (links + contact form).
@@ -19,11 +19,12 @@ A visually immersive, space-inspired personal Full Stack Developer Portfolio wit
 
 ## Technology Stack (Pinned & Verified — Task 2 Baseline)
 
-- **Runtime & Language:** Node.js `24` LTS (`>=24.0.0 <25.0.0`), ESM, TypeScript `6.0.3` (strict)
+- **Runtime & Language:** Node.js `24` LTS (`>=24.7.0 <25.0.0`), ESM, TypeScript `6.0.3` (strict)
 - **Production Runtime `dependencies` (100% pure JS — `0` native `.node`/`.gyp` binaries and `0` vulnerabilities verified under `npm ci --omit=dev`):**
-  - `fastify@5.12.10`, `@fastify/middie@9.4.1`, `@fastify/static@11.0.0` (single-process modular monolith host)
+  - `fastify@5.12.10`, `@fastify/middie@9.4.1`, `@fastify/static@11.0.0`, `@fastify/cookie@11.1.6`, `@fastify/helmet@13.2.1` (single-process modular monolith host, cookie transport, and HTTP security headers)
+  - `jose@6.3.1` + Node.js 24 built-in `node:crypto.argon2` (strict HS256 JWTs and Argon2id password hashing with zero native npm addons)
   - `drizzle-orm@0.45.4`, `pg@8.23.1` (typed PostgreSQL schema, queries, `pg.Pool`, and pure-JS runtime migrator)
-  - `pino@10.4.0`, `pino-roll@4.0.0` (local structured rotating logging with secret redaction)
+  - `pino@10.4.0`, `pino-roll@4.0.0` (local structured rotating logging with secret and URL query redaction)
   - `zod@4.6.7` (strict environment and schema validation)
   - `react@19.3.1`, `react-dom@19.3.1` (interactive islands and upcoming Admin CMS)
 - **Build-Time & Dev-Only `devDependencies` (Windows dev/build machine only — never installed on Realme GT Neo 3):**
@@ -45,22 +46,25 @@ A visually immersive, space-inspired personal Full Stack Developer Portfolio wit
 # 1. Install development and runtime dependencies on the Windows dev machine
 npm install
 
-# 2. Copy the environment template and set your local DB credentials in .env (never commit .env)
+# 2. Copy the environment template and set local DB credentials + a strong JWT_ACCESS_SECRET in .env (never commit .env)
 Copy-Item .env.example .env
 
 # 3. Apply version-controlled SQL migrations to the local development database
 npm run db:migrate
 
-# 4. Verify TypeScript (server) and Astro/React (web) types
+# 4. (Optional, deliberate CLI only) Bootstrap the single OWNER account interactively
+npm run auth:bootstrap-owner
+
+# 5. Verify TypeScript (server) and Astro/React (web) types
 npm run typecheck
 
-# 5. Build Astro SSR web bundle (dist/web/) and Fastify server (dist/server/)
+# 6. Build Astro SSR web bundle (dist/web/) and Fastify server (dist/server/)
 npm run build
 
-# 6. Run automated unit, SSR, and PostgreSQL integration tests (uses TEST_DATABASE_URL from .env)
+# 7. Run automated unit, SSR, auth, and PostgreSQL integration tests (uses TEST_DATABASE_URL from .env)
 npm test
 
-# 7. Run the compiled single-process server locally
+# 8. Run the compiled single-process server locally
 npm start
 ```
 
@@ -91,17 +95,20 @@ drizzle/                    # Version-controlled SQL migrations & Drizzle metada
 src/
 ├── server/                 # Fastify 5 single-process modular monolith
 │   ├── main.ts             # Entrypoint & graceful shutdown
-│   ├── app.ts              # Fastify factory + DB lifecycle + official @astrojs/node middleware
+│   ├── app.ts              # Fastify factory + Helmet/Cookie + DB lifecycle + Astro SSR middleware
+│   ├── cli/                # Explicit operational CLIs (`--bootstrap-owner`)
 │   ├── config/env.ts       # Zod-validated environment configuration
 │   ├── db/                 # Drizzle schema, pg.Pool client, and pure-JS migration runner
-│   ├── logging/logger.ts   # Pino + pino-roll local rotation & secret redaction
-│   └── modules/health/     # Modular domain boundary (GET /api/health)
+│   ├── logging/logger.ts   # Pino + pino-roll local rotation, secret & URL query redaction
+│   └── modules/
+│       ├── auth/           # Argon2id, HS256 JWT, refresh families, CSRF, rate limiter, /api/auth/*
+│       └── health/         # Operational readiness endpoint (GET /api/health)
 └── web/                    # Astro 7 SSR public frontend + React 19 islands
     ├── layouts/            # Semantic HTML5 layout + SEO/Open Graph meta
     ├── styles/             # CSS-variable Light/Dark tokens & global base
     ├── components/         # React 19 islands + CSS Modules
     └── pages/              # Public SSR pages
-tests/                      # Vitest unit, SSR, and PostgreSQL integration tests
+tests/                      # Vitest unit, SSR, auth, and PostgreSQL integration tests
 ```
 
 ---
@@ -116,6 +123,7 @@ tests/                      # Vitest unit, SSR, and PostgreSQL integration tests
 | [PROJECT_SPEC.md](./PROJECT_SPEC.md) | Canonical project specification: confirmed requirements (Q1–Q17), domain refinement (D1–D6), technical selections (S1–S5), phone inventory, legacy disposition, and confirmed v1 success criteria. |
 | [GLOSSARY.md](./GLOSSARY.md) | Canonical domain terminology refined during `grill-with-docs` (`domain-modeling`). |
 | [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md) | Complete PostgreSQL + Drizzle ORM migration guide (generation, review, dev/prod execution, status inspection, backup/recovery, and schema evolution). |
+| [docs/SECURITY.md](./docs/SECURITY.md) | Authentication architecture, role model, single-`OWNER` invariant, Argon2id, HS256 JWT, refresh-token rotation & reuse detection, CSRF, rate limiting, and `--bootstrap-owner` CLI guide. |
 | [ADR 0001: Primary Smartphone Server](./docs/adr/0001-realme-gt-neo-3-termux-primary-server.md) | Architecture Decision Record for hosting v1 on the dedicated non-root Realme GT Neo 3 (Termux + Cloudflare Tunnel) with Linux portability. |
 | [ADR 0002: View-Only Media & Browser PDF](./docs/adr/0002-view-only-media-and-native-browser-pdf.md) | Architecture Decision Record for view-only media, standard browser PDF display, no server-side conversion, and server-enforced presentation download permissions. |
 | [AGENTS.md](./AGENTS.md) | Operating rules, tracker maintenance rules, capability assessment rules, and Git/hook conventions governing AI agents in this repository. |

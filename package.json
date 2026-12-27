@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Personal Full Stack Developer Portfolio — single-process modular monolith (Fastify 5 + Astro 7 SSR + React 19)",
   "engines": {
-    "node": ">=24.0.0 <25.0.0"
+    "node": ">=24.7.0 <25.0.0"
   },
   "scripts": {
     "dev:web": "astro dev",
@@ -17,16 +17,21 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/server/db/run-migrate.ts",
     "db:migrate:prod": "node dist/server/db/run-migrate.js",
+    "auth:bootstrap-owner": "tsx src/server/cli/bootstrap-owner.ts --bootstrap-owner",
+    "auth:bootstrap-owner:prod": "node dist/server/cli/bootstrap-owner.js --bootstrap-owner",
     "typecheck:server": "tsc -p tsconfig.server.json --noEmit",
     "typecheck:web": "astro check",
     "typecheck": "npm run typecheck:server && npm run typecheck:web",
     "test": "vitest run"
   },
   "dependencies": {
+    "@fastify/cookie": "11.1.6",
+    "@fastify/helmet": "13.2.1",
     "@fastify/middie": "9.4.1",
     "@fastify/static": "11.0.0",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.10",
+    "jose": "6.3.1",
     "pg": "8.23.1",
     "pino": "10.4.0",
     "pino-roll": "4.0.0",

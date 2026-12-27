@@ -8,6 +8,13 @@
       "when": 1798405745962,
       "tag": "0000_initial_domain_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798408702810,
+      "tag": "0001_add_auth_and_sessions",
+      "breakpoints": true
     }
   ]
 }

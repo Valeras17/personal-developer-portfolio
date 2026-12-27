@@ -17,7 +17,7 @@ This document tracks confirmed v1 features, explicitly deferred v2+ roadmap item
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `F-CORE-01` | Single-process modular monolith (`Fastify 5` + `@astrojs/node` SSR middleware + `React 19`) with Zod env validation and graceful shutdown | `P0` | Completed | `Q15`, `S1` | Task 1 | Pure-JS prod runtime verified (`0` native binaries) |
 | `F-CORE-02` | Local structured rotating application & HTTP logging (`Pino` + `pino-roll`) with automatic secret/credential redaction | `P0` | Completed | `Q2.4`, `S1` | Task 1, Task 2 | No external monitoring/log SaaS in v1 |
-| `F-CORE-03` | PostgreSQL + Drizzle ORM data layer, version-controlled SQL migrations, and pure-JS production migration runner (`db:migrate:prod`) | `P0` | Completed | `S1`, `D1–D5` | Task 2, Task 3 | 12 initial domain tables + 4 enums verified |
+| `F-CORE-03` | PostgreSQL + Drizzle ORM data layer, version-controlled SQL migrations, and pure-JS production migration runner (`db:migrate:prod`) | `P0` | Completed | `S1`, `D1–D5` | Task 2, Task 3, Task 4 | 16 domain/auth tables + 6 enums verified (`0000`, `0001`); advisory-locked `runMigrations` |
 | `F-OPS-01` | Autonomous non-root Termux production deployment on Realme GT Neo 3 (`Node 24` + `PostgreSQL 18.6` + `Nginx` + existing Cloudflare Tunnel) | `P0` | Planned | `Q2.1–Q2.3`, `S1 #4`, `ADR 0001` | Task 10 | Blocked on Tasks 4–9 and owner phone-change approval |
 | `F-OPS-02` | PC-independent startup/recovery scripts and DB connection retry on device reboot | `P1` | Planned | `Q2.1`, `S1 #9`, `ADR 0001` | Task 2 (retry), Task 10 (scripts) | Android 14 FBE unlock boundary applies to `Termux:Boot` |
 | `F-OPS-03` | Native Linux server / mini-PC deployment portability without Docker or rewrite | `P1` | Planned | `Q2`, `S1 #9`, `ADR 0001` | Tasks 1–10 | Maintained continuously across all tasks |
@@ -26,9 +26,11 @@ This document tracks confirmed v1 features, explicitly deferred v2+ roadmap item
 ### 1.2. Authentication & Security
 | ID | Feature | Priority | Status | Spec / ADR Ref | Related Task(s) | Dependencies / Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `F-AUTH-01` | Single `Owner` account authentication (`node:crypto` `scrypt` password hashing) and server-side sessions | `P0` | Planned | `Q10`, `S1` | Task 4 | Requires new DB migration (`0001_...`) |
-| `F-AUTH-02` | HTTP-only / SameSite session cookies, CSRF protection, and secure response headers | `P0` | Planned | `Q10`, `S1` | Task 4 | Pin `@fastify/cookie`, `@fastify/helmet` in Task 4 |
-| `F-AUTH-03` | Login brute-force protection and route-level rate limiting | `P0` | Planned | `Q10` | Task 4 | Pin `@fastify/rate-limit` in Task 4 |
+| `F-AUTH-01` | 4-role DB model (`OWNER`/`ADMIN`/`EDITOR`/`VIEWER`) with concurrency-safe single-`OWNER` invariant (`users`, `roles`, `user_roles`) and deliberate `--bootstrap-owner` CLI | `P0` | Completed | `Q10`, Task 4, [SECURITY.md](./docs/SECURITY.md) | Task 4 | Independently reviewed & verified; granular `ADMIN`/`EDITOR`/`VIEWER` CMS permissions open before Task 6 |
+| `F-AUTH-02` | Argon2id password hashing (Node `>= 24.7.0` built-in `node:crypto.argon2`, zero native npm addons) and strict 15-min HS256 JWT access tokens (`jose`) + `GET /api/auth/me` | `P0` | Completed | `Q10`, `S1`, Task 4 | Task 4 | On-device Termux OpenSSL Argon2id check remains unverified until Task 10 |
+| `F-AUTH-03` | Cookie-only 7-day opaque refresh tokens (`HttpOnly`, `Secure` in prod, `SameSite=Strict`, `Path=/api/auth`) with pessimistic rotation, family tracking, and reuse revocation | `P0` | Completed | `Q10`, Task 4 | Task 4 | Verified under concurrent refresh and refresh+logout races against PostgreSQL |
+| `F-AUTH-04` | Explicit CSRF origin & Fetch Metadata (`Sec-Fetch-Site`, `Sec-Fetch-Mode` allowlist, `rawHeaders` duplicate checks, `Origin`, `Referer`) + `@fastify/helmet` | `P0` | Completed | Task 4, [SECURITY.md](./docs/SECURITY.md) | Task 4 | Nonce-based CSP deferred to Tasks 7–8 |
+| `F-AUTH-05` | TOCTOU-safe, two-tier bounded in-memory login rate limiter (client IP + normalized email + anti-spoofing `TRUST_PROXY=loopback`) | `P0` | Completed | `Q10`, Task 4 | Task 4 | In-memory single-process scope (resets on restart) |
 
 ### 1.3. Media Storage & View-Only Viewing Policy
 | ID | Feature | Priority | Status | Spec / ADR Ref | Related Task(s) | Dependencies / Notes |

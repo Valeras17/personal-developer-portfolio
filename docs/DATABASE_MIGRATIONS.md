@@ -1,7 +1,7 @@
 # Database & SQL Migration Guide
 
 > **Last Updated:** 2026-12-27  
-> **Canonical Schema & Domain References:** [src/server/db/schema.ts](../src/server/db/schema.ts) · [GLOSSARY.md](../GLOSSARY.md) · [PROJECT_SPEC.md](../PROJECT_SPEC.md) · [ADR 0001](./adr/0001-realme-gt-neo-3-termux-primary-server.md) · [ADR 0002](./adr/0002-view-only-media-and-native-browser-pdf.md)
+> **Canonical Schema & Domain References:** [src/server/db/schema.ts](../src/server/db/schema.ts) · [GLOSSARY.md](../GLOSSARY.md) · [PROJECT_SPEC.md](../PROJECT_SPEC.md) · [docs/SECURITY.md](./SECURITY.md) · [ADR 0001](./adr/0001-realme-gt-neo-3-termux-primary-server.md) · [ADR 0002](./adr/0002-view-only-media-and-native-browser-pdf.md)
 
 This guide documents how PostgreSQL schema definitions, version-controlled SQL migrations, and runtime database maintenance work across both the **Windows development environment** and the **autonomous Realme GT Neo 3 (Android 14 / Termux) production server** (as well as future conventional Linux hosts).
 
@@ -27,12 +27,13 @@ The project separates **development-time migration generation** from **productio
 | :--- | :--- | :--- |
 | [src/server/db/schema.ts](../src/server/db/schema.ts) | Single source of truth for PostgreSQL enums, tables, foreign keys, `CHECK` constraints, indexes, Drizzle relations, and inferred TypeScript types | Compiled into `dist/server/db/schema.js` |
 | [src/server/db/client.ts](../src/server/db/client.ts) | Pure-JS `pg.Pool` factory, typed `AppDatabase` instance, bounded startup connectivity probe (`checkDatabaseConnection`), and graceful pool shutdown | Compiled into `dist/server/db/client.js` |
-| [src/server/db/migrate.ts](../src/server/db/migrate.ts) | Programmatic wrapper around `drizzle-orm/node-postgres/migrator` pointing to `drizzle/` | Compiled into `dist/server/db/migrate.js` |
-| [src/server/db/run-migrate.ts](../src/server/db/run-migrate.ts) | Standalone migration CLI (`max: 1` pool connection, Zod env validation via `loadEnv()`, guaranteed pool close) | Compiled into `dist/server/db/run-migrate.js` |
+| [src/server/db/migrate.ts](../src/server/db/migrate.ts) | Programmatic wrapper around `drizzle-orm/node-postgres/migrator` with PostgreSQL session advisory locking (`pg_advisory_lock`) to serialize concurrent callers safely | Compiled into `dist/server/db/migrate.js` |
+| [src/server/db/run-migrate.ts](../src/server/db/run-migrate.ts) | Standalone migration CLI (`max: 1` pool connection, DB-only Zod env validation via `loadDatabaseEnv()`, guaranteed pool close) | Compiled into `dist/server/db/run-migrate.js` |
 | [drizzle.config.ts](../drizzle.config.ts) | `drizzle-kit` configuration (`schema`, `out: "./drizzle"`, `dialect: "postgresql"`, `strict: true`, `verbose: true`) | No (Windows dev only) |
-| [drizzle/0000_initial_domain_schema.sql](../drizzle/0000_initial_domain_schema.sql) | Version-controlled SQL migration files (append-only once applied) | **Yes** (`drizzle/` is mandatory in prod) |
+| [drizzle/0000_initial_domain_schema.sql](../drizzle/0000_initial_domain_schema.sql) | Initial content/inbox domain migration (append-only once applied) | **Yes** (`drizzle/` is mandatory in prod) |
+| [drizzle/0001_add_auth_and_sessions.sql](../drizzle/0001_add_auth_and_sessions.sql) | Authentication, role catalog, single-`OWNER` invariant, and refresh-token session families migration | **Yes** |
 | [drizzle/meta/_journal.json](../drizzle/meta/_journal.json) | Ordered migration journal read by Drizzle's runtime migrator | **Yes** |
-| [drizzle/meta/0000_snapshot.json](../drizzle/meta/0000_snapshot.json) | Schema snapshots used by `drizzle-kit` to diff future migrations | Included inside `drizzle/` |
+| `drizzle/meta/0000_snapshot.json`, `drizzle/meta/0001_snapshot.json` | Schema snapshots used by `drizzle-kit` to diff future migrations | Included inside `drizzle/` |
 | [tests/db.integration.test.ts](../tests/db.integration.test.ts) | Automated Vitest integration suite validating migration idempotency, constraints, relations, and Fastify DB lifecycle against `TEST_DATABASE_URL` | No (Windows dev only) |
 
 ---
@@ -42,23 +43,33 @@ The project separates **development-time migration generation** from **productio
 ### Applied Migration History
 | Index | Tag | File | Summary |
 | :--- | :--- | :--- | :--- |
-| `0000` | `0000_initial_domain_schema` | [drizzle/0000_initial_domain_schema.sql](../drizzle/0000_initial_domain_schema.sql) | Creates 4 canonical enums, 12 initial content/inbox domain tables, 6 foreign keys, 13 `CHECK` constraints, and 20 indexes (`a38cf1e`). |
+| `0000` | `0000_initial_domain_schema` | [drizzle/0000_initial_domain_schema.sql](../drizzle/0000_initial_domain_schema.sql) | Creates 4 canonical content/inbox enums, 12 initial content/inbox domain tables, 6 foreign keys, 13 `CHECK` constraints, and 20 indexes (`a38cf1e`). |
+| `0001` | `0001_add_auth_and_sessions` | [drizzle/0001_add_auth_and_sessions.sql](../drizzle/0001_add_auth_and_sessions.sql) | Creates 2 auth enums (`role_name`, `refresh_session_status`), 4 auth tables (`users`, `roles`, `user_roles`, `refresh_token_sessions`), 5 foreign keys, 4 `CHECK` constraints, 8 indexes (including partial unique indexes `user_roles_single_owner_uidx` and `refresh_token_sessions_one_active_per_family_uidx`), and seeds the 4 static `roles` catalog entries with zero user accounts/passwords (Task 4). |
 
-### Initial Schema Coverage (`0000_initial_domain_schema`)
-- **4 Canonical Enums (`GLOSSARY.md`, `D1–D5`):**
+### Current Schema Coverage (`0000` + `0001` — 16 Tables, 6 Enums)
+- **4 Content/Inbox Enums (`GLOSSARY.md`, `D1–D5`):**
   - `publication_status` (`draft`, `published`) — strictly on `projects`, `education_entries`, and `experience_entries` (`D2`).
   - `project_asset_kind` (`image`, `video`) — local images and short `MP4`/`WebM` videos (`Q6`, `D3`).
   - `education_entry_type` (`degree`, `course`, `certification`, `award`) — universal `Education Entry` classification (`D1`).
   - `message_status` (`new`, `read`, `replied`, `archived`) — `Contact Message` inbox workflow (`D5`).
-- **12 Domain Tables:**
+- **2 Authentication Enums (Task 4):**
+  - `role_name` (`OWNER`, `ADMIN`, `EDITOR`, `VIEWER`) — canonical role catalog.
+  - `refresh_session_status` (`active`, `rotated`, `revoked`) — refresh-token rotation and family revocation lifecycle.
+- **12 Content/Inbox Domain Tables (`0000`):**
   - Lookup entities (no `Publication Status`): `project_categories`, `skills`.
   - Projects & nested materials (`ON DELETE CASCADE`, `category_id` `ON DELETE SET NULL`): `projects`, `project_skills` (composite PK), `project_assets` (view-only, positive size/dimensions/duration `CHECK`s), `project_presentations` (`allow_download` default `false`, `mime_type = 'application/pdf'` `CHECK` per `S2`).
   - Experience & Education: `experience_entries`, `education_entries`, `supporting_documents` (`ON DELETE CASCADE`, `mime_type = 'application/pdf'` `CHECK`).
   - Singletons (`id = 1` `CHECK`, direct updates without draft-versioning per `D2`): `primary_cv` (`0` rows = clean empty state, `mime_type = 'application/pdf'` `CHECK`), `site_profile` (`Home`, `About` bio, `Contact` links, default SEO).
   - Inbox: `contact_messages`.
+- **4 Authentication & Session Tables (`0001` — see [docs/SECURITY.md](./SECURITY.md)):**
+  - `users` — Normalized unique lowercase `email` (`CHECK`), `display_name`, Argon2id PHC `password_hash` (`CHECK` enforcing `$argon2id$v=19$%`), `is_active`.
+  - `roles` — Static 4-row role catalog (`OWNER`, `ADMIN`, `EDITOR`, `VIEWER`); contains **no** user accounts or passwords.
+  - `user_roles` — Composite PK `(user_id, role_name)` plus partial unique index `user_roles_single_owner_uidx` (`WHERE role_name = 'OWNER'`) enforcing the concurrency-safe single-`OWNER` invariant directly in PostgreSQL.
+  - `refresh_token_sessions` — Opaque refresh-token family ledger storing only 64-char SHA-256 `token_hash` (`CHECK`), `family_id`, lineage pointers (`parent_session_id`, `replaced_by_session_id`), `status`, `expires_at > created_at` (`CHECK`), and partial unique index `refresh_token_sessions_one_active_per_family_uidx` (`WHERE status = 'active'`).
 
 ### Intentional Schema Boundaries & Future Migrations
-- **Upcoming v1 Migrations (Not Yet Created):** Tables for `Owner` authentication/sessions (Task 4) and lightweight cookie-free built-in analytics (Task 9) will be added via new version-controlled migrations (`0001_...`, etc.) when those tasks begin.
+- **No Default Accounts in Migrations:** Migration `0001` populates only the 4 immutable role-definition rows in `roles`. Never insert default `users` or passwords in migrations or startup seeds; the first `OWNER` is created strictly via the deliberate `--bootstrap-owner` CLI ([docs/SECURITY.md](./SECURITY.md) Section 8).
+- **Upcoming v1 Migrations (Not Yet Created):** Tables for lightweight cookie-free built-in analytics (Task 9) will be added via a new forward-only migration (`0002_...`) when that task begins.
 - **Application-Enforced Invariants to Remember:**
   - `updated_at` columns default to `now()` on insert without a PostgreSQL `BEFORE UPDATE` trigger — application `UPDATE` statements must explicitly set `updatedAt: new Date()`.
   - `project_assets.mime_type` allowlists (`image/*`, `video/mp4`, `video/webm`) are validated at upload time via magic-byte inspection (`file-type` in Task 5) rather than rigid SQL `CHECK` constraints.

@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -41,6 +42,21 @@ export const messageStatusEnum = pgEnum("message_status", [
   "read",
   "replied",
   "archived",
+]);
+
+// Canonical authentication & authorization role model (Task 4).
+export const roleNameEnum = pgEnum("role_name", [
+  "OWNER",
+  "ADMIN",
+  "EDITOR",
+  "VIEWER",
+]);
+
+// Refresh token session lifecycle states supporting rotation and reuse detection (Task 4).
+export const refreshSessionStatusEnum = pgEnum("refresh_session_status", [
+  "active",
+  "rotated",
+  "revoked",
 ]);
 
 /**
@@ -369,6 +385,108 @@ export const contactMessages = pgTable(
 );
 
 /**
+ * Authentication, Roles & Refresh-Token Sessions (Task 4).
+ * Single-OWNER invariant is enforced directly at the PostgreSQL index layer via
+ * `user_roles_single_owner_uidx`, and active leaf uniqueness per refresh family is
+ * enforced via `refresh_token_sessions_one_active_per_family_uidx`.
+ */
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: varchar("email", { length: 254 }).notNull(),
+    displayName: varchar("display_name", { length: 160 }).notNull(),
+    passwordHash: text("password_hash").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("users_email_uidx").on(table.email),
+    check(
+      "users_email_normalized_chk",
+      sql`${table.email} = lower(btrim(${table.email})) AND length(${table.email}) > 0`
+    ),
+    check(
+      "users_password_hash_argon2id_chk",
+      sql`${table.passwordHash} LIKE '$argon2id$v=19$%'`
+    ),
+  ]
+);
+
+export const roles = pgTable("roles", {
+  name: roleNameEnum("name").primaryKey(),
+  description: text("description").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const userRoles = pgTable(
+  "user_roles",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    roleName: roleNameEnum("role_name")
+      .notNull()
+      .references(() => roles.name, { onDelete: "restrict" }),
+    assignedAt: timestamp("assigned_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: "user_roles_pkey", columns: [table.userId, table.roleName] }),
+    index("user_roles_role_idx").on(table.roleName),
+    // Enforces concurrency-safe single-OWNER invariant directly in PostgreSQL.
+    uniqueIndex("user_roles_single_owner_uidx")
+      .on(table.roleName)
+      .where(sql`${table.roleName} = 'OWNER'`),
+  ]
+);
+
+export const refreshTokenSessions = pgTable(
+  "refresh_token_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    familyId: uuid("family_id").notNull(),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+    parentSessionId: uuid("parent_session_id").references(
+      (): AnyPgColumn => refreshTokenSessions.id,
+      { onDelete: "set null" }
+    ),
+    replacedBySessionId: uuid("replaced_by_session_id").references(
+      (): AnyPgColumn => refreshTokenSessions.id,
+      { onDelete: "set null" }
+    ),
+    status: refreshSessionStatusEnum("status").notNull().default("active"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    rotatedAt: timestamp("rotated_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revocationReason: varchar("revocation_reason", { length: 120 }),
+    createdIp: varchar("created_ip", { length: 64 }),
+    userAgent: varchar("user_agent", { length: 300 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("refresh_token_sessions_token_hash_uidx").on(table.tokenHash),
+    // Guarantees at most one active refresh token can exist per token family.
+    uniqueIndex("refresh_token_sessions_one_active_per_family_uidx")
+      .on(table.familyId)
+      .where(sql`${table.status} = 'active'`),
+    index("refresh_token_sessions_user_status_idx").on(table.userId, table.status),
+    index("refresh_token_sessions_family_idx").on(table.familyId),
+    index("refresh_token_sessions_expires_idx").on(table.expiresAt),
+    check("refresh_token_sessions_hash_len_chk", sql`length(${table.tokenHash}) = 64`),
+    check(
+      "refresh_token_sessions_expiry_chk",
+      sql`${table.expiresAt} > ${table.createdAt}`
+    ),
+  ]
+);
+
+/**
  * Drizzle relational metadata for typed joins.
  */
 
@@ -429,6 +547,46 @@ export const supportingDocumentsRelations = relations(supportingDocuments, ({ on
   }),
 }));
 
+export const usersRelations = relations(users, ({ many }) => ({
+  userRoles: many(userRoles),
+  refreshTokenSessions: many(refreshTokenSessions),
+}));
+
+export const rolesRelations = relations(roles, ({ many }) => ({
+  userRoles: many(userRoles),
+}));
+
+export const userRolesRelations = relations(userRoles, ({ one }) => ({
+  user: one(users, {
+    fields: [userRoles.userId],
+    references: [users.id],
+  }),
+  role: one(roles, {
+    fields: [userRoles.roleName],
+    references: [roles.name],
+  }),
+}));
+
+export const refreshTokenSessionsRelations = relations(
+  refreshTokenSessions,
+  ({ one }) => ({
+    user: one(users, {
+      fields: [refreshTokenSessions.userId],
+      references: [users.id],
+    }),
+    parentSession: one(refreshTokenSessions, {
+      fields: [refreshTokenSessions.parentSessionId],
+      references: [refreshTokenSessions.id],
+      relationName: "session_parent",
+    }),
+    replacedBySession: one(refreshTokenSessions, {
+      fields: [refreshTokenSessions.replacedBySessionId],
+      references: [refreshTokenSessions.id],
+      relationName: "session_replacement",
+    }),
+  })
+);
+
 /**
  * Canonical TypeScript domain entity types inferred from Drizzle tables.
  */
@@ -436,6 +594,8 @@ export type PublicationStatus = (typeof publicationStatusEnum.enumValues)[number
 export type ProjectAssetKind = (typeof projectAssetKindEnum.enumValues)[number];
 export type EducationEntryType = (typeof educationEntryTypeEnum.enumValues)[number];
 export type MessageStatus = (typeof messageStatusEnum.enumValues)[number];
+export type RoleName = (typeof roleNameEnum.enumValues)[number];
+export type RefreshSessionStatus = (typeof refreshSessionStatusEnum.enumValues)[number];
 
 export type ProjectCategory = typeof projectCategories.$inferSelect;
 export type NewProjectCategory = typeof projectCategories.$inferInsert;
@@ -460,3 +620,9 @@ export type SiteProfile = typeof siteProfile.$inferSelect;
 export type NewSiteProfile = typeof siteProfile.$inferInsert;
 export type ContactMessage = typeof contactMessages.$inferSelect;
 export type NewContactMessage = typeof contactMessages.$inferInsert;
+export type User = typeof users.$inferSelect;
+export type NewUser = typeof users.$inferInsert;
+export type Role = typeof roles.$inferSelect;
+export type UserRole = typeof userRoles.$inferSelect;
+export type RefreshTokenSession = typeof refreshTokenSessions.$inferSelect;
+export type NewRefreshTokenSession = typeof refreshTokenSessions.$inferInsert;

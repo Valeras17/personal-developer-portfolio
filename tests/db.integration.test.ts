@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { eq } from "drizzle-orm";
@@ -16,10 +17,14 @@ import {
   projectPresentations,
   projects,
   projectSkills,
+  refreshTokenSessions,
+  roles,
   runMigrations,
   siteProfile,
   skills,
   supportingDocuments,
+  userRoles,
+  users,
   type DatabaseClient,
 } from "../src/server/db/index.js";
 
@@ -55,7 +60,7 @@ describe("PostgreSQL + Drizzle database layer & initial domain schema", () => {
     }
   });
 
-  it("creates all 12 domain tables and 4 canonical enums via Drizzle migrations", async () => {
+  it("creates all 16 domain/auth tables via Drizzle migrations", async () => {
     const tablesRes = await client.pool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name`
     );
@@ -71,9 +76,13 @@ describe("PostgreSQL + Drizzle database layer & initial domain schema", () => {
       "project_presentations",
       "project_skills",
       "projects",
+      "refresh_token_sessions",
+      "roles",
       "site_profile",
       "skills",
       "supporting_documents",
+      "user_roles",
+      "users",
     ]);
   });
 
@@ -434,5 +443,130 @@ describe("PostgreSQL + Drizzle database layer & initial domain schema", () => {
 
     await app.close();
     expect(ownedPool.ended).toBe(true);
+  });
+
+  it("enforces migration 0001 auth CHECK constraints, active-family uniqueness, and role FK restrict", async () => {
+    const validPhc =
+      "$argon2id$v=19$m=19456,t=2,p=1$ABEiM0RVZneImaq7zN3u/w$yfRFxuYmnHzh2J9LeACUj+qNgjJfsRVxq5vjVJ2IRIo";
+    const validEmail = `${runPrefix}-auth-chk@example.test`;
+
+    // Reject unnormalized email via `users_email_normalized_chk`
+    await expect(
+      client.db.insert(users).values({
+        email: `UPPER-${validEmail}`,
+        displayName: "Bad Email",
+        passwordHash: validPhc,
+      })
+    ).rejects.toThrow();
+
+    // Reject non-Argon2id hash via `users_password_hash_argon2id_chk`
+    await expect(
+      client.db.insert(users).values({
+        email: validEmail,
+        displayName: "Bad Hash",
+        passwordHash: "$2b$10$notargon2idhashvalue",
+      })
+    ).rejects.toThrow();
+
+    const [createdUser] = await client.db
+      .insert(users)
+      .values({
+        email: validEmail,
+        displayName: "Constraint User",
+        passwordHash: validPhc,
+      })
+      .returning();
+    expect(createdUser).toBeDefined();
+
+    try {
+      await client.db.insert(userRoles).values({
+        userId: createdUser!.id,
+        roleName: "VIEWER",
+      });
+
+      // Reject deleting a role referenced by `user_roles` via `ON DELETE RESTRICT`
+      await expect(client.db.delete(roles).where(eq(roles.name, "VIEWER"))).rejects.toThrow();
+
+      const familyId = crypto.randomUUID();
+      const now = new Date();
+      const future = new Date(now.getTime() + 3_600_000);
+      const past = new Date(now.getTime() - 3_600_000);
+      const hashA = "a".repeat(64);
+      const hashB = "b".repeat(64);
+
+      // Reject non-64-char token_hash via `refresh_token_sessions_hash_len_chk`
+      await expect(
+        client.db.insert(refreshTokenSessions).values({
+          userId: createdUser!.id,
+          familyId,
+          tokenHash: "too-short",
+          status: "active",
+          createdAt: now,
+          expiresAt: future,
+        })
+      ).rejects.toThrow();
+
+      // Reject expires_at <= created_at via `refresh_token_sessions_expiry_chk`
+      await expect(
+        client.db.insert(refreshTokenSessions).values({
+          userId: createdUser!.id,
+          familyId,
+          tokenHash: hashA,
+          status: "active",
+          createdAt: now,
+          expiresAt: past,
+        })
+      ).rejects.toThrow();
+
+      // Insert one valid active session in familyId
+      await client.db.insert(refreshTokenSessions).values({
+        userId: createdUser!.id,
+        familyId,
+        tokenHash: hashA,
+        status: "active",
+        createdAt: now,
+        expiresAt: future,
+      });
+
+      // Reject second simultaneous `active` session in the same family via partial unique index
+      await expect(
+        client.db.insert(refreshTokenSessions).values({
+          userId: createdUser!.id,
+          familyId,
+          tokenHash: hashB,
+          status: "active",
+          createdAt: now,
+          expiresAt: future,
+        })
+      ).rejects.toThrow();
+    } finally {
+      await client.db.delete(users).where(eq(users.id, createdUser!.id));
+    }
+  });
+
+  it("preserves original migration errors and destroys pooled connection when advisory unlock fails", async () => {
+    let releasedWith: Error | undefined;
+    const fakeConn = {
+      query: async (sqlText: string) => {
+        if (sqlText.includes("pg_advisory_lock")) {
+          return { rows: [] };
+        }
+        if (sqlText.includes("pg_advisory_unlock")) {
+          throw new Error("unlock connection dropped");
+        }
+        throw new Error("boom inside migration");
+      },
+      release: (err?: Error) => {
+        releasedWith = err;
+      },
+    };
+    const fakeClient = {
+      pool: { connect: async () => fakeConn },
+      db: {},
+    } as unknown as DatabaseClient;
+
+    await expect(runMigrations(fakeClient, path.resolve(process.cwd(), "nonexistent-drizzle-dir"))).rejects.toThrow();
+    expect(releasedWith).toBeInstanceOf(Error);
+    expect(releasedWith!.message).toContain("unlock connection dropped");
   });
 });

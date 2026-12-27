@@ -3,6 +3,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
+import fastifyCookie from "@fastify/cookie";
+import fastifyHelmet from "@fastify/helmet";
 import fastifyMiddie from "@fastify/middie";
 import fastifyStatic from "@fastify/static";
 import type { DestinationStream } from "pino";
@@ -15,6 +17,13 @@ import {
   type DatabaseClient,
 } from "./db/client.js";
 import { createLoggerOptions } from "./logging/logger.js";
+import {
+  assertArgon2idSupported,
+  AuthError,
+  authRoutes,
+  LoginRateLimiter,
+  type JwtConfig,
+} from "./modules/auth/index.js";
 import { healthRoutes } from "./modules/health/routes.js";
 
 declare module "fastify" {
@@ -39,8 +48,14 @@ export interface BuildAppOptions {
   enableWeb?: boolean;
   /** Enable PostgreSQL pool initialization (defaults to true when DATABASE_URL is configured). */
   enableDb?: boolean;
+  /** Enable authentication routes (`/api/auth/*`); defaults to true when DB and JWT secret are configured. */
+  enableAuth?: boolean;
   /** Optional externally managed DatabaseClient (primarily for integration tests). */
   dbClient?: DatabaseClient;
+  /** Optional custom LoginRateLimiter instance (primarily for deterministic tests). */
+  loginRateLimiter?: LoginRateLimiter;
+  /** Optional deterministic clock override for JWT / session tests. */
+  authNow?: () => Date;
   /** Optional raw Pino stream override for deterministic log inspection in tests. */
   logStream?: DestinationStream;
 }
@@ -55,7 +70,10 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     webDistDir = path.resolve(process.cwd(), "dist", "web"),
     enableWeb = true,
     enableDb = Boolean(options.dbClient || options.env.DATABASE_URL),
+    enableAuth,
     dbClient: externalDbClient,
+    loginRateLimiter: externalRateLimiter,
+    authNow,
     logStream,
   } = options;
 
@@ -64,8 +82,13 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     ...(logStream ? { stream: logStream } : {}),
   });
 
+  const trustProxy =
+    typeof env.TRUST_PROXY === "number"
+      ? (_address: string, hop: number) => hop < (env.TRUST_PROXY as number)
+      : env.TRUST_PROXY;
+
   const app = Fastify({
-    trustProxy: env.TRUST_PROXY,
+    trustProxy,
     logger: loggerConfig,
   });
 
@@ -112,8 +135,29 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   app.decorate("dbClient", activeDbClient);
   app.decorate("db", activeDbClient ? activeDbClient.db : null);
 
+  // Apply core HTTP security headers while preserving same-origin inline PDF framing
+  // and Astro 7 SSR inline hydration scripts (strict nonce CSP deferred to Task 7/8).
+  await app.register(fastifyHelmet, {
+    contentSecurityPolicy: false,
+    frameguard: { action: "sameorigin" },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+    hsts: env.NODE_ENV === "production",
+  });
+
+  // Register official Fastify cookie plugin for HttpOnly refresh-token cookies.
+  await app.register(fastifyCookie);
+
   // Centralized error handling logs full error context locally while returning sanitized responses.
   app.setErrorHandler((error, request, reply) => {
+    if (error instanceof AuthError) {
+      if (error.statusCode >= 500) {
+        request.log.error({ err: error, code: error.code }, "Authentication infrastructure error");
+      } else {
+        request.log.warn({ code: error.code, statusCode: error.statusCode }, "Authentication request rejected");
+      }
+      return reply.code(error.statusCode).send({ error: error.message });
+    }
+
     request.log.error({ err: error }, "Unhandled request error");
     const statusCode =
       typeof (error as { statusCode?: unknown }).statusCode === "number"
@@ -134,6 +178,53 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
 
   // Register modular backend API routes under /api.
   await app.register(healthRoutes, { prefix: "/api" });
+
+  const shouldEnableAuth =
+    enableAuth ?? Boolean(activeDbClient && env.JWT_ACCESS_SECRET);
+
+  // Decorate request auth state on the root Fastify instance so all encapsulated plugins
+  // (including /api/auth/* and upcoming CMS routes) start with typed `null` values.
+  app.decorateRequest("authUser", null);
+  app.decorateRequest("authTokenClaims", null);
+
+  if (shouldEnableAuth) {
+    if (!env.JWT_ACCESS_SECRET) {
+      throw new Error("Authentication is enabled, but JWT_ACCESS_SECRET is not configured");
+    }
+
+    // Fail fast at startup if the Node/OpenSSL build does not support Argon2id.
+    await assertArgon2idSupported();
+
+    const ownsRateLimiter = !externalRateLimiter;
+    const loginRateLimiter =
+      externalRateLimiter ??
+      new LoginRateLimiter({
+        windowMs: env.AUTH_LOGIN_RATE_LIMIT_WINDOW_MS,
+        maxIpFailures: env.AUTH_LOGIN_RATE_LIMIT_MAX_IP,
+        maxAccountFailures: env.AUTH_LOGIN_RATE_LIMIT_MAX_ACCOUNT,
+        maxEntries: env.AUTH_LOGIN_RATE_LIMIT_MAX_ENTRIES,
+      });
+
+    if (ownsRateLimiter) {
+      app.addHook("onClose", async () => {
+        loginRateLimiter.dispose();
+      });
+    }
+
+    const jwtConfig: JwtConfig = {
+      secret: env.JWT_ACCESS_SECRET,
+      issuer: env.JWT_ISSUER,
+      audience: env.JWT_AUDIENCE,
+      ...(authNow ? { now: authNow } : {}),
+    };
+
+    await app.register(authRoutes, {
+      prefix: "/api/auth",
+      env,
+      jwtConfig,
+      loginRateLimiter,
+    });
+  }
 
   // Mount Astro 7 compiled client assets and official @astrojs/node middleware when built output exists.
   if (enableWeb) {

@@ -1,6 +1,6 @@
 # Session Handoff — Personal Developer Portfolio (V.A.L.E.R.A. Forge)
 
-> **Updated:** 2026-12-27 (Post-Task 3 Baseline)  
+> **Updated:** 2026-12-27 (Task 4 Implemented & Verified — Uncommitted Awaiting Review)  
 > **Purpose:** Condensed cross-session context transfer summary without losing architectural decisions, local Git history, environment facts, or task boundaries.  
 > **Note:** Always verify live files, [TASKS.md](../TASKS.md), and `git status` at the start of any new session.
 
@@ -20,11 +20,11 @@
 
 ## 2. Current Git State & Repository History
 
-- **Active Local Branch:** `master`
-- **Remote Configured:** `origin` -> `https://github.com/Valeras17/personal-developer-portfolio.git` (read-only inspection during Task 3 confirmed the remote GitHub repository is public and completely empty: `size: 0`, zero commits/refs/branches; empty-repo GitHub metadata lists `default_branch: "main"`).
-- **Push Policy:** **Never execute `git push` without explicit user authorization.** Before the owner's first manual push, the owner may either push `master` directly (`git push -u origin master`) or rename locally to `main` (`git branch -M main` then `git push -u origin main`).
-- **Local Commit History (through Task 2, plus Task 3 checkpoint):**
-  1. *(Task 3 checkpoint — check `git log --oneline -5`)* — Project management trackers (`TASKS.md`, `FEATURES.md`, `BUGS.md`), `docs/DATABASE_MIGRATIONS.md`, synchronized canonical docs, and safe `origin` configuration.
+- **Active Local Branch:** `main` (renamed cleanly from `master` via `git branch -m main`)
+- **Remote Configured:** `origin` -> `https://github.com/Valeras17/personal-developer-portfolio.git` (remote GitHub repository is public and still completely empty: `size: 0`, zero commits/refs/branches; `default_branch: "main"`).
+- **Push Policy:** **Never execute `git push` without explicit user authorization.** When ready, the owner may push manually via `git push -u origin main`.
+- **Local Commit History (5 commits, newest first; Task 4 currently uncommitted in working tree pending owner review):**
+  1. `2fce0af` (`2026-12-27`) — `docs(workflow): add project trackers, DB migration guide, and configure GitHub origin` *(Task 3)*
   2. `a38cf1e` (`2026-12-27`) — `feat(db): add PostgreSQL + Drizzle ORM layer, initial domain schema, and integration tests` *(Task 2)*
   3. `fd423c2` (`2026-12-27`) — `feat(core): scaffold Fastify 5 + Astro 7 SSR + React 19 modular monolith tracer bullet` *(Task 1)*
   4. `5ad9693` (`2026-12-27`) — `chore(prep): complete V.A.L.E.R.A. Forge prep (S1-S5, phone inventory, skills, hook)` *(Prep Stage 8–15)*
@@ -56,17 +56,21 @@
    - Generated initial version-controlled SQL migration: `drizzle/0000_initial_domain_schema.sql` (+ `drizzle/meta/`).
    - Applied migration to `personal_portfolio_dev` (idempotent across repeat runs) and verified all constraints/lifecycle against `personal_portfolio_test` (`4/4` test files, `13/13` tests passing; `npm run typecheck` 0 errors/warnings/hints; `npm run build` passing; isolated `npm ci --omit=dev` + `npm run db:migrate:prod` + `node dist/server/main.js` passing with `98` prod packages, `0` vulnerabilities, `0` native `.node`/`.gyp` binaries).
 
-4. **Task 3 — Project Management Docs, Database Migration Guide & Safe GitHub Integration:**
+4. **Task 3 — Project Management Docs, Database Migration Guide & Safe GitHub Integration (`2fce0af`):**
    - Created living trackers [TASKS.md](../TASKS.md), [FEATURES.md](../FEATURES.md) (including dedicated Public SEO & Search Visibility requirements `F-SEO-01`–`F-SEO-08`), and [BUGS.md](../BUGS.md).
    - Created [docs/DATABASE_MIGRATIONS.md](./DATABASE_MIGRATIONS.md) documenting Drizzle ORM vs. Drizzle Kit separation, migration generation/review/dev/prod commands, `drizzle.__drizzle_migrations` inspection, local `pg_dump`/`pg_restore` backups, and safe schema evolution.
-   - Completed full schema consistency audit (`src/server/db/schema.ts` ↔ `drizzle/0000_initial_domain_schema.sql` ↔ `drizzle/meta/` ↔ `GLOSSARY.md` ↔ `PROJECT_SPEC.md`, verified with `npx drizzle-kit check`).
-   - Verified remote GitHub repo `Valeras17/personal-developer-portfolio` is empty and safely configured `origin` without pushing.
-   - Synchronized [AGENTS.md](../AGENTS.md) (tracker maintenance + 6-category capability assessment + SEO discipline), [README.md](../README.md), [PROJECT_SPEC.md](../PROJECT_SPEC.md), and `docs/HANDOFF.md`.
+   - Verified remote GitHub repo `Valeras17/personal-developer-portfolio` is empty and safely configured `origin` without pushing; local branch renamed cleanly to `main`.
+5. **Task 4 — Owner Authentication, Sessions & Core Security Hardening *(Implemented & Verified — Uncommitted Awaiting Owner Review)*:**
+   - Added pinned pure-JS production deps: `@fastify/cookie@11.1.6`, `@fastify/helmet@13.2.1`, `jose@6.3.1` (`0` native binaries, `0` prod vulnerabilities under `npm ci --omit=dev`).
+   - Generated and applied migration `0001_add_auth_and_sessions.sql` (`users`, `roles`, `user_roles`, `refresh_token_sessions`, partial unique indexes for single-`OWNER` and single-active-token-per-family, static 4-role catalog with zero default accounts/passwords) and added advisory locking to `runMigrations()`.
+   - Implemented `src/server/modules/auth/` (Node 24 built-in Argon2id, 15-min HS256 JWT, 7-day cookie-only opaque refresh rotation + reuse-triggered family revocation under pessimistic DB locking, explicit CSRF origin/Fetch Metadata checks, collision-safe bounded in-memory login rate limiter, `/api/auth/{login,refresh,logout,me}`) and `src/server/cli/bootstrap-owner.ts` (`--bootstrap-owner`, zero auto-OWNER creation).
+   - Fixed `BUG-001` (URL query-string redaction in `src/server/logging/logger.ts`), authored [docs/SECURITY.md](./SECURITY.md), and verified `6/6` Vitest suites (`29/29` tests), `drizzle-kit check`, `typecheck`, `build`, and isolated `npm ci --omit=dev` production smoke test.
 
 ### PENDING (NOT YET STARTED — SEE `TASKS.md` FOR FULL ROADMAP)
 
-- **Task 4 (Immediate Next Task):** Owner authentication & session management (`Owner` single account, `node:crypto` `scrypt`, HTTP-only cookies, CSRF, brute-force rate limiting, security headers, Drizzle migration `0001_...`).
-- **Tasks 5–10:** Local private media storage & streaming (`Task 5`), Admin CMS API & React 19 UI + Contact Inbox (`Task 6`), Public SSR pages & space-inspired GSAP 3 choreography (`Task 7`), Public SEO/accessibility/Core Web Vitals audit (`Task 8`), lightweight cookie-free built-in analytics (`Task 9`), and autonomous on-device production deployment & verification on Realme GT Neo 3 (`Task 10`, blocked until Tasks 4–9 complete and owner approves touching the phone).
+- **Pending Commit Checkpoint:** Review and commit Task 4 once approved by owner.
+- **Task 5 (Immediate Next Functional Task):** Local private media storage, magic-byte MIME validation (`file-type`), quotas, HTTP Range streaming for short MP4/WebM, inline browser PDF delivery, and server-enforced `Publication Status` + `Project Presentation` `allowDownload`.
+- **Tasks 6–10:** Admin CMS API & React 19 UI + Contact Inbox (`Task 6`), Public SSR pages & space-inspired GSAP 3 choreography (`Task 7`), Public SEO/accessibility/Core Web Vitals audit (`Task 8`), lightweight cookie-free built-in analytics (`Task 9`), and autonomous on-device production deployment & verification on Realme GT Neo 3 (`Task 10`, blocked until Tasks 5–9 complete and owner approves touching the phone).
 
 ---
 
@@ -76,7 +80,8 @@ Do **not** reopen or re-debate these confirmed decisions unless a concrete techn
 
 - **Core Architecture (Q15, S1):** Single-process TypeScript modular monolith on Node.js `24` LTS (`>=24.0.0 <25.0.0`), ESM, strict TypeScript (`6.0.3`). No microservices; no unnecessary repository abstraction layer.
 - **Pinned Production `dependencies` (`0` native binaries, `0` prod vulnerabilities):**
-  - `fastify@5.12.10`, `@fastify/middie@9.4.1`, `@fastify/static@11.0.0`
+  - `fastify@5.12.10`, `@fastify/middie@9.4.1`, `@fastify/static@11.0.0`, `@fastify/cookie@11.1.6`, `@fastify/helmet@13.2.1`
+  - `jose@6.3.1` (+ Node.js 24 built-in `node:crypto.argon2` Argon2id — zero native npm addons)
   - `drizzle-orm@0.45.4`, `pg@8.23.1`
   - `pino@10.4.0`, `pino-roll@4.0.0`
   - `zod@4.6.7`
@@ -109,6 +114,7 @@ Do **not** reopen or re-debate these confirmed decisions unless a concrete techn
 - [PROJECT_SPEC.md](../PROJECT_SPEC.md) — Single source of truth for confirmed decisions **Q1–Q17**, **D1–D6**, **S1–S5**, read-only Realme GT Neo 3 inventory (Section 2.2), legacy disposition, and confirmed v1 success criteria.
 - [GLOSSARY.md](../GLOSSARY.md) — Canonical domain vocabulary (`Owner`, `Publication Status`, `Project`, `Project Category`, `Skill`, `Project Asset`, `Project Presentation`, `Experience Entry`, `Education Entry`, `Education Entry Type`, `Supporting Document`, `Primary CV`, `Contact Message`, `Message Status`).
 - [docs/DATABASE_MIGRATIONS.md](./DATABASE_MIGRATIONS.md) — Complete PostgreSQL + Drizzle ORM migration, review, backup/recovery, and schema evolution guide.
+- [docs/SECURITY.md](./SECURITY.md) — Authentication architecture, roles, single-`OWNER` invariant, Argon2id, HS256 JWT, refresh rotation & reuse detection, CSRF, rate limiting, and `--bootstrap-owner` CLI guide.
 - [docs/adr/0001-realme-gt-neo-3-termux-primary-server.md](./adr/0001-realme-gt-neo-3-termux-primary-server.md) — Autonomous non-root Realme GT Neo 3 primary server + Cloudflare Tunnel + Linux portability.
 - [docs/adr/0002-view-only-media-and-native-browser-pdf.md](./adr/0002-view-only-media-and-native-browser-pdf.md) — View-only media, standard browser PDF display, and server-enforced `allowDownload`.
 - [.agents/hooks/README.md](../.agents/hooks/README.md) — Documentation for the development-time `git-secret-guard` hook.
@@ -122,18 +128,23 @@ Do **not** reopen or re-debate these confirmed decisions unless a concrete techn
 docs/
 ├── DATABASE_MIGRATIONS.md              # PostgreSQL + Drizzle ORM migration & recovery guide
 ├── HANDOFF.md                          # Cross-session handoff summary
+├── SECURITY.md                         # Auth, session, CSRF, rate-limiting & bootstrap guide
 └── adr/                                # ADR 0001 and ADR 0002
 drizzle/
 ├── 0000_initial_domain_schema.sql      # Initial 12-table, 4-enum PostgreSQL migration
-└── meta/                               # Drizzle snapshot & migration journal
+├── 0001_add_auth_and_sessions.sql      # Auth 4-table, 2-enum PostgreSQL migration + static roles
+└── meta/                               # Drizzle snapshots & migration journal
 src/
 ├── server/
 │   ├── main.ts                         # Single-process entrypoint + graceful shutdown
-│   ├── app.ts                          # Fastify 5 + DB pool lifecycle + Astro SSR middleware
-│   ├── config/env.ts                   # Zod-validated runtime env config
+│   ├── app.ts                          # Fastify 5 + Helmet/Cookie + DB lifecycle + Astro SSR middleware
+│   ├── cli/bootstrap-owner.ts          # Deliberate `--bootstrap-owner` interactive CLI
+│   ├── config/env.ts                   # Zod-validated runtime & DB-only env config
 │   ├── db/                             # schema.ts, client.ts, migrate.ts, run-migrate.ts, index.ts
-│   ├── logging/logger.ts               # Pino + pino-roll local rotation + secret redaction
-│   └── modules/health/routes.ts        # GET /api/health
+│   ├── logging/logger.ts               # Pino + pino-roll local rotation + secret/URL redaction
+│   └── modules/
+│       ├── auth/                       # Argon2id, HS256 JWT, refresh families, CSRF, rate limiter, routes
+│       └── health/routes.ts            # GET /api/health
 └── web/
     ├── layouts/BaseLayout.astro        # Semantic HTML5 shell + SEO/Open Graph meta
     ├── styles/                         # tokens.css (Light/Dark), global.css (reduced-motion)
@@ -141,9 +152,11 @@ src/
     └── pages/index.astro               # Minimal SSR public page
 tests/
 ├── env.test.ts                         # 4 tests
-├── logger.test.ts                      # 2 tests (redaction + pino-roll rotation)
+├── logger.test.ts                      # 2 tests (redaction, URL query redaction + pino-roll rotation)
 ├── app.test.ts                         # 2 tests (health + Astro 7 SSR + React 19 island)
-└── db.integration.test.ts              # 5 tests (migrations, schema constraints, Fastify DB lifecycle)
+├── db.integration.test.ts              # 5 tests (migrations, schema constraints, Fastify DB lifecycle)
+├── auth.unit.test.ts                   # 11 tests (Argon2id, JWT, cookies, CSRF, LoginRateLimiter)
+└── auth.integration.test.ts            # 5 tests (single-OWNER, CLI bootstrap, full HTTP auth & races)
 ```
 
 ---
@@ -200,14 +213,13 @@ All Skills and Hooks live strictly on the Windows dev machine and must **never**
 
 ---
 
-## 9. Upcoming Next Task (Task 4 — Not Yet Started)
+## 9. Upcoming Next Task (Task 5 — After Task 4 Review & Commit)
 
-See [TASKS.md](../TASKS.md) and [FEATURES.md](../FEATURES.md) for the complete v1 task breakdown. The immediate next functional task is **Task 4 — Owner Authentication, Sessions & Core Security Hardening**:
+See [TASKS.md](../TASKS.md) and [FEATURES.md](../FEATURES.md) for the complete v1 task breakdown. After owner review and local commit of Task 4, the next functional task is **Task 5 — Local Private Media Storage, Validation, Streaming & Viewing Policy**:
 
-- Perform capability assessment (per [AGENTS.md](../AGENTS.md) Section 8) and pin required pure-JS security packages (`@fastify/cookie`, `@fastify/helmet`, `@fastify/rate-limit`).
-- Design and generate Drizzle SQL migration (`0001_...`) for the single `Owner` account and server-side sessions (`Q10`), following [docs/DATABASE_MIGRATIONS.md](./DATABASE_MIGRATIONS.md).
-- Implement `node:crypto` `scrypt` password hashing, HTTP-only/SameSite cookie sessions, CSRF protection, login brute-force rate limiting, and owner CLI/bootstrap flow.
-- Apply `tdd` on critical auth/session security seams, verify `typecheck`, `build`, `test`, and pure-JS `npm ci --omit=dev` compatibility, and update `TASKS.md`, `FEATURES.md`, and `BUGS.md`.
+- Perform capability assessment (per [AGENTS.md](../AGENTS.md) Section 8) and pin required pure-JS media packages (`file-type`, `@fastify/multipart`).
+- Implement private local filesystem storage outside public static roots with per-file and aggregate quotas.
+- Enforce magic-byte MIME validation, HTTP Range streaming for short `MP4`/`WebM` videos, inline browser PDF delivery (`Content-Disposition: inline`), and server-enforced `Publication Status` + per-presentation `allowDownload` controls (ADR 0002).
 
 ---
 
@@ -223,6 +235,6 @@ See [TASKS.md](../TASKS.md) and [FEATURES.md](../FEATURES.md) for the complete v
 
 ## 11. Exact Next Steps for a New Antigravity Session
 
-1. Read `AGENTS.md`, `TASKS.md`, `FEATURES.md`, `BUGS.md`, `PROJECT_SPEC.md`, `GLOSSARY.md`, `README.md`, `docs/DATABASE_MIGRATIONS.md`, and this `docs/HANDOFF.md`.
+1. Read `AGENTS.md`, `TASKS.md`, `FEATURES.md`, `BUGS.md`, `PROJECT_SPEC.md`, `GLOSSARY.md`, `README.md`, `docs/DATABASE_MIGRATIONS.md`, `docs/SECURITY.md`, and this `docs/HANDOFF.md`.
 2. Run a read-only check of `git status --short`, `git log --oneline -5`, `git branch --show-current`, and `git remote -v` to confirm live workspace and remote state.
-3. Execute **Task 4** once instructed by the user — updating `TASKS.md`, `FEATURES.md`, and `BUGS.md` as work progresses, without modifying the Realme GT Neo 3, without touching `portfolio_dev`, and without executing `git push` without explicit authorization.
+3. Once Task 4 is reviewed and committed locally, proceed to **Task 5** when instructed by the user — updating `TASKS.md`, `FEATURES.md`, and `BUGS.md` as work progresses, without modifying the Realme GT Neo 3, without touching `portfolio_dev`, and without executing `git push` without explicit authorization.

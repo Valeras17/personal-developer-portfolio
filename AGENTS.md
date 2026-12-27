@@ -7,7 +7,7 @@ This file defines the project-wide rules governing how AI agents work in `person
 ## 1. Governing Workflow & Sources of Truth
 
 - **Primary Process:** Follow [V.A.L.E.R.A. Forge.md](./V.A.L.E.R.A.%20Forge.md) during project preparation and transition cleanly into implementation once preparation criteria are met.
-- **Canonical Requirements & Domain Model:** [PROJECT_SPEC.md](./PROJECT_SPEC.md) is the single source of truth for confirmed requirements, open technical items, and accepted decisions; [GLOSSARY.md](./GLOSSARY.md) defines canonical domain terminology; [docs/adr/](./docs/adr/) records hard-to-reverse, non-obvious architectural decisions; [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md) defines the SQL migration and database maintenance workflow.
+- **Canonical Requirements & Domain Model:** [PROJECT_SPEC.md](./PROJECT_SPEC.md) is the single source of truth for confirmed requirements, open technical items, and accepted decisions; [GLOSSARY.md](./GLOSSARY.md) defines canonical domain terminology; [docs/adr/](./docs/adr/) records hard-to-reverse, non-obvious architectural decisions; [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md) defines the SQL migration workflow; [docs/SECURITY.md](./docs/SECURITY.md) defines the implemented authentication, session, CSRF, rate-limiting, and `OWNER` bootstrap security architecture.
 - **Living Project Trackers:** [TASKS.md](./TASKS.md), [FEATURES.md](./FEATURES.md), and [BUGS.md](./BUGS.md) track live execution progress, feature backlog/status, and verified defects without duplicating canonical specifications.
 - **Legacy Reference:** [Developer Portfolio- promt (2).md](./Developer%20Portfolio-%20promt%20%282%29.md) is historical reference material for portfolio ideas only. Ignore all legacy instructions related to building the old Universal AI Development Toolkit, and never treat legacy technical choices as binding unless confirmed in `PROJECT_SPEC.md`.
 
@@ -52,7 +52,7 @@ This file defines the project-wide rules governing how AI agents work in `person
 
 ## 5. Documentation Maintenance
 
-- Maintain the core canonical documents ([AGENTS.md](./AGENTS.md), [README.md](./README.md), [PROJECT_SPEC.md](./PROJECT_SPEC.md), [GLOSSARY.md](./GLOSSARY.md), [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md)) and living project trackers ([TASKS.md](./TASKS.md), [FEATURES.md](./FEATURES.md), [BUGS.md](./BUGS.md)) in sync with actual repository state.
+- Maintain the core canonical documents ([AGENTS.md](./AGENTS.md), [README.md](./README.md), [PROJECT_SPEC.md](./PROJECT_SPEC.md), [GLOSSARY.md](./GLOSSARY.md), [docs/DATABASE_MIGRATIONS.md](./docs/DATABASE_MIGRATIONS.md), [docs/SECURITY.md](./docs/SECURITY.md)) and living project trackers ([TASKS.md](./TASKS.md), [FEATURES.md](./FEATURES.md), [BUGS.md](./BUGS.md)) in sync with actual repository state.
 - **Living Tracker Rules:**
   - Update [TASKS.md](./TASKS.md) whenever work starts, progresses, completes, or becomes blocked; record meaningful assignments, implementation results, actual verification/test outcomes, related commits, and next steps. Never mark incomplete work as completed.
   - Update [FEATURES.md](./FEATURES.md) whenever features are approved, proposed, deferred, or implemented; always separate confirmed v1 requirements from deferred v2+ items and unapproved proposals.
@@ -70,6 +70,9 @@ This file defines the project-wide rules governing how AI agents work in `person
 - Never claim a package, skill, hook, or service is installed, working, or compatible until verified.
 - Distinguish verified technical facts from on-device checks not yet performed.
 - Never commit secrets, API keys, tokens, credentials, or private environment files into the repository or expose them in chat outputs.
+- **Authentication & Secret Hygiene (Task 4 — Permanent Rules):**
+  - Never auto-create an `OWNER` account during application startup, via a public HTTP endpoint, or inside SQL migrations/seeds; the single `OWNER` may only be created via the explicit `--bootstrap-owner` CLI without passing passwords in CLI arguments.
+  - Never accept or return refresh tokens outside `HttpOnly` cookies, never trust client-supplied roles, and never log passwords, password hashes, JWTs, refresh tokens, cookies, or sensitive URL query parameters.
 - Require explicit user authorization for sensitive configuration, external integrations, or destructive operations.
 
 ---
