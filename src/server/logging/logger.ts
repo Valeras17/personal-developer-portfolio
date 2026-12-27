@@ -18,6 +18,9 @@ export const SENSITIVE_LOG_REDACT_PATHS: string[] = [
   "accessToken",
   "refreshToken",
   "sessionId",
+  "databaseUrl",
+  "DATABASE_URL",
+  "connectionString",
   "*.password",
   "*.token",
   "*.secret",
@@ -25,6 +28,8 @@ export const SENSITIVE_LOG_REDACT_PATHS: string[] = [
   "*.accessToken",
   "*.refreshToken",
   "*.sessionId",
+  "*.databaseUrl",
+  "*.connectionString",
 ];
 
 export interface LoggerBuildOptions {

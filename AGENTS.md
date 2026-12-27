@@ -40,10 +40,11 @@ This file defines the project-wide rules governing how AI agents work in `person
 - **Confirmed Autonomous Primary Hosting Target:** The owner's Realme GT Neo 3 smartphone (Android 14 / native Termux packages & processes, dedicated non-root baseline with Cloudflare Tunnel) is the confirmed autonomous production server storing and running the entire app, PostgreSQL 18 database, uploaded media/PDFs, and rotating logs independently of the Windows PC. Do not replace it with cloud hosting or a VPS; do not require root, Docker, or external databases/storage for production; absence of root must not block implementation.
 - **Dev/Build vs. Production Separation:** Treat the Windows PC strictly as a development and build environment (never a runtime dependency for production).
 - **Mandatory Portability:** Keep the architecture cleanly portable to a conventional Linux server or mini-PC using standard native tooling without requiring Docker or a rewrite.
-- **Modular Monolith Boundaries (S1 & Task 1):**
-  - Keep backend server code in `src/server/` (`config/`, `logging/`, `modules/<domain>/`) and Astro 7 SSR / React 19 UI in `src/web/` (`layouts/`, `styles/`, `components/`, `pages/`).
+- **Modular Monolith Boundaries (S1 & Tasks 1–2):**
+  - Keep backend server code in `src/server/` (`config/`, `db/`, `logging/`, `modules/<domain>/`) and Astro 7 SSR / React 19 UI in `src/web/` (`layouts/`, `styles/`, `components/`, `pages/`).
+  - Keep database infrastructure (`src/server/db/` and version-controlled SQL migrations in `drizzle/`) cleanly separated from domain modules (`src/server/modules/`); do not introduce unnecessary repository abstraction layers without demonstrated need.
   - Integrate Astro into Fastify strictly via the official `@astrojs/node` middleware adapter (`astro.config.mjs` with `passthroughImageService()`).
-  - Keep production `dependencies` strictly free of incompatible native Android `arm64-v8a` binaries (verify `npm ci --omit=dev` cleanly separates build-time `devDependencies` from production runtime `dependencies`).
+  - Keep production `dependencies` strictly free of incompatible native Android `arm64-v8a` binaries (verify `npm ci --omit=dev` cleanly separates build-time `devDependencies` from production runtime `dependencies`, including keeping `drizzle-kit` dev-only while running migrations via Drizzle's pure-JS runtime migrator).
   - Pin exact package versions in `package.json` and run `npm run typecheck`, `npm run build`, and `npm test` after logical changes.
 
 ---

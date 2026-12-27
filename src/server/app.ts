@@ -7,8 +7,22 @@ import fastifyMiddie from "@fastify/middie";
 import fastifyStatic from "@fastify/static";
 import type { DestinationStream } from "pino";
 import type { AppEnv } from "./config/env.js";
+import {
+  checkDatabaseConnection,
+  closeDatabaseClient,
+  createDatabaseClient,
+  type AppDatabase,
+  type DatabaseClient,
+} from "./db/client.js";
 import { createLoggerOptions } from "./logging/logger.js";
 import { healthRoutes } from "./modules/health/routes.js";
+
+declare module "fastify" {
+  interface FastifyInstance {
+    dbClient: DatabaseClient | null;
+    db: AppDatabase | null;
+  }
+}
 
 type AstroMiddlewareHandler = (
   req: IncomingMessage,
@@ -23,19 +37,25 @@ export interface BuildAppOptions {
   webDistDir?: string;
   /** Skip mounting compiled Astro middleware (useful for isolated API-only unit tests). */
   enableWeb?: boolean;
+  /** Enable PostgreSQL pool initialization (defaults to true when DATABASE_URL is configured). */
+  enableDb?: boolean;
+  /** Optional externally managed DatabaseClient (primarily for integration tests). */
+  dbClient?: DatabaseClient;
   /** Optional raw Pino stream override for deterministic log inspection in tests. */
   logStream?: DestinationStream;
 }
 
 /**
- * Constructs the single-process modular monolith Fastify application hosting both
- * REST API modules (`/api/*`) and Astro 7 SSR via the official `@astrojs/node` middleware.
+ * Constructs the single-process modular monolith Fastify application hosting the
+ * PostgreSQL/Drizzle pool, REST API modules (`/api/*`), and Astro 7 SSR middleware.
  */
 export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
   const {
     env,
     webDistDir = path.resolve(process.cwd(), "dist", "web"),
     enableWeb = true,
+    enableDb = Boolean(options.dbClient || options.env.DATABASE_URL),
+    dbClient: externalDbClient,
     logStream,
   } = options;
 
@@ -48,6 +68,49 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     trustProxy: env.TRUST_PROXY,
     logger: loggerConfig,
   });
+
+  // Initialize PostgreSQL connection pool and integrate graceful shutdown via onClose.
+  let activeDbClient: DatabaseClient | null = null;
+  let ownsDbClient = false;
+
+  if (enableDb) {
+    if (externalDbClient) {
+      activeDbClient = externalDbClient;
+    } else if (env.DATABASE_URL) {
+      activeDbClient = createDatabaseClient({
+        connectionString: env.DATABASE_URL,
+        max: env.DB_POOL_MAX,
+        idleTimeoutMillis: env.DB_IDLE_TIMEOUT_MS,
+        connectionTimeoutMillis: env.DB_CONNECTION_TIMEOUT_MS,
+      });
+      ownsDbClient = true;
+    } else {
+      throw new Error("Database is enabled, but DATABASE_URL is not configured");
+    }
+
+    try {
+      await checkDatabaseConnection(activeDbClient, {
+        retries: env.NODE_ENV === "production" ? 5 : 1,
+        retryDelayMs: 500,
+      });
+    } catch (error) {
+      if (ownsDbClient) {
+        await closeDatabaseClient(activeDbClient);
+      }
+      throw error;
+    }
+
+    if (ownsDbClient) {
+      const ownedClient = activeDbClient;
+      app.addHook("onClose", async () => {
+        app.log.info("Closing PostgreSQL connection pool");
+        await closeDatabaseClient(ownedClient);
+      });
+    }
+  }
+
+  app.decorate("dbClient", activeDbClient);
+  app.decorate("db", activeDbClient ? activeDbClient.db : null);
 
   // Centralized error handling logs full error context locally while returning sanitized responses.
   app.setErrorHandler((error, request, reply) => {

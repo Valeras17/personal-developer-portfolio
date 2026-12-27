@@ -30,7 +30,8 @@ describe("logger", () => {
       {
         password: "super-secret-password",
         token: "jwt-secret-token",
-        nested: { apiKey: "api-key-123", secret: "top-secret" },
+        connectionString: "postgresql://user:db-secret-pass@127.0.0.1:5432/db",
+        nested: { apiKey: "api-key-123", secret: "top-secret", databaseUrl: "postgresql://u:nested-pass@127.0.0.1:5432/db" },
         req: {
           headers: {
             authorization: "Bearer secret-bearer",
@@ -44,6 +45,8 @@ describe("logger", () => {
     const output = lines.join("");
     expect(output).not.toContain("super-secret-password");
     expect(output).not.toContain("jwt-secret-token");
+    expect(output).not.toContain("db-secret-pass");
+    expect(output).not.toContain("nested-pass");
     expect(output).not.toContain("api-key-123");
     expect(output).not.toContain("top-secret");
     expect(output).not.toContain("secret-bearer");
