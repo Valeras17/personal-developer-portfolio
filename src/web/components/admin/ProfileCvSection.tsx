@@ -22,9 +22,9 @@ export function ProfileCvSection({
   onNotify,
   onPreviewMedia,
 }: ProfileCvSectionProps) {
-  const canWrite = permissions.has("cms:write");
-  const canMediaWrite = permissions.has("media:write");
-  const canMediaDelete = permissions.has("media:delete");
+  const canEditProfile = permissions.has("profile:write");
+  const canEditCv = permissions.has("cv:write");
+  const canDeleteCv = permissions.has("media:delete");
 
   const [siteTitle, setSiteTitle] = useState(siteProfile?.siteTitle ?? "");
   const [headline, setHeadline] = useState(siteProfile?.headline ?? "");
@@ -64,7 +64,7 @@ export function ProfileCvSection({
 
   const handleSaveProfile = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!canWrite) return;
+    if (!canEditProfile) return;
     setBusy(true);
     try {
       await api.requestJson("/api/admin/site-profile", {
@@ -92,7 +92,7 @@ export function ProfileCvSection({
 
   const handleUploadCv = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!cvFile || !canMediaWrite) return;
+    if (!cvFile || !canEditCv) return;
     setBusy(true);
     try {
       const fd = new FormData();
@@ -110,7 +110,7 @@ export function ProfileCvSection({
   };
 
   const handleDeleteCv = async () => {
-    if (!canMediaDelete || !primaryCv) return;
+    if (!canDeleteCv || !primaryCv) return;
     setBusy(true);
     try {
       await api.requestJson("/api/admin/media/primary-cv", { method: "DELETE" });
@@ -137,6 +137,15 @@ export function ProfileCvSection({
         </div>
       </div>
 
+      {!canEditProfile && !canEditCv && (
+        <div className={`${styles.banner} ${styles.bannerInfo}`} role="status">
+          <span>
+            Read-only section: modifying site profile or replacing the primary CV requires OWNER or
+            ADMIN permissions.
+          </span>
+        </div>
+      )}
+
       <div className={styles.twoCol}>
         <div className={styles.panel}>
           <h2 className={styles.subHeading}>Site profile &amp; SEO defaults</h2>
@@ -146,7 +155,7 @@ export function ProfileCvSection({
               <input
                 className={styles.input}
                 required
-                disabled={!canWrite || busy}
+                disabled={!canEditProfile || busy}
                 value={siteTitle}
                 onChange={(e) => setSiteTitle(e.target.value)}
               />
@@ -157,7 +166,7 @@ export function ProfileCvSection({
               <input
                 className={styles.input}
                 required
-                disabled={!canWrite || busy}
+                disabled={!canEditProfile || busy}
                 value={headline}
                 onChange={(e) => setHeadline(e.target.value)}
               />
@@ -168,7 +177,7 @@ export function ProfileCvSection({
               <textarea
                 className={styles.textarea}
                 required
-                disabled={!canWrite || busy}
+                disabled={!canEditProfile || busy}
                 rows={3}
                 value={intro}
                 onChange={(e) => setIntro(e.target.value)}
@@ -180,7 +189,7 @@ export function ProfileCvSection({
               <input
                 className={styles.input}
                 required
-                disabled={!canWrite || busy}
+                disabled={!canEditProfile || busy}
                 value={aboutHeading}
                 onChange={(e) => setAboutHeading(e.target.value)}
               />
@@ -191,7 +200,7 @@ export function ProfileCvSection({
               <textarea
                 className={styles.textarea}
                 required
-                disabled={!canWrite || busy}
+                disabled={!canEditProfile || busy}
                 rows={5}
                 value={aboutBio}
                 onChange={(e) => setAboutBio(e.target.value)}
@@ -203,7 +212,7 @@ export function ProfileCvSection({
               <textarea
                 className={styles.textarea}
                 required
-                disabled={!canWrite || busy}
+                disabled={!canEditProfile || busy}
                 rows={2}
                 value={defaultSeoDescription}
                 onChange={(e) => setDefaultSeoDescription(e.target.value)}
@@ -216,7 +225,7 @@ export function ProfileCvSection({
                 <input
                   type="url"
                   className={styles.input}
-                  disabled={!canWrite || busy}
+                  disabled={!canEditProfile || busy}
                   placeholder="https://github.com/..."
                   value={githubUrl}
                   onChange={(e) => setGithubUrl(e.target.value)}
@@ -228,7 +237,7 @@ export function ProfileCvSection({
                 <input
                   type="url"
                   className={styles.input}
-                  disabled={!canWrite || busy}
+                  disabled={!canEditProfile || busy}
                   placeholder="https://linkedin.com/in/..."
                   value={linkedinUrl}
                   onChange={(e) => setLinkedinUrl(e.target.value)}
@@ -241,13 +250,13 @@ export function ProfileCvSection({
               <input
                 type="email"
                 className={styles.input}
-                disabled={!canWrite || busy}
+                disabled={!canEditProfile || busy}
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
               />
             </label>
 
-            {canWrite && (
+            {canEditProfile && (
               <div className={styles.actionRow}>
                 <button type="submit" className={styles.btnPrimary} disabled={busy}>
                   Save site profile
@@ -276,7 +285,7 @@ export function ProfileCvSection({
                 >
                   Preview CV PDF
                 </button>
-                {canMediaDelete && (
+                {canDeleteCv && (
                   <button
                     type="button"
                     className={styles.btnDanger}
@@ -295,7 +304,7 @@ export function ProfileCvSection({
             </p>
           )}
 
-          {canMediaWrite && (
+          {canEditCv && (
             <div className={styles.dividerSection}>
               <h3 className={styles.subHeading}>
                 {primaryCv ? "Replace primary CV" : "Upload primary CV"}

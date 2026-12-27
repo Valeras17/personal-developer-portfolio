@@ -206,6 +206,7 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
   const requireMediaRead = [requireAuth, requirePermission("media:read")];
   const requireMediaWrite = [requireAuth, requirePermission("media:write")];
   const requireMediaDelete = [requireAuth, requirePermission("media:delete")];
+  const requireCvWrite = [requireAuth, requirePermission("cv:write")];
 
   // =========================================================================
   // PUBLIC VIEWING & STREAMING ROUTES (`/api/media/*`)
@@ -591,7 +592,7 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (app, o
     }
   );
 
-  app.put("/admin/media/primary-cv", { preHandler: requireMediaWrite }, async (request, reply) => {
+  app.put("/admin/media/primary-cv", { preHandler: requireCvWrite }, async (request, reply) => {
     if (!app.db) throw new MediaError(503, "MEDIA_UNAVAILABLE", "Media service unavailable");
     reply.header("Cache-Control", "private, no-store");
     reply.header("X-Robots-Tag", "noindex, nofollow");

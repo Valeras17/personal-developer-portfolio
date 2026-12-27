@@ -50,14 +50,15 @@ The single-`OWNER` rule is enforced against concurrent transactions at three lay
 - `createRequireAuth()` verifies the HS256 JWT and re-verifies in PostgreSQL that the user is active and still holds every role claimed in the JWT.
 - `requirePermission(permission)` enforces server-side capabilities across all `/api/admin/*` CMS, media, and inbox routes:
 
-| Role | CMS Read (`cms:read`) | Create / Edit (`cms:write`) | Publish / Unpublish (`cms:publish`) | Delete Content (`cms:delete`) | Media Preview (`media:read`) | Upload / Manage Media (`media:write`) | Delete Media (`media:delete`) | Inbox Read (`inbox:read`) | Inbox Status (`inbox:write`) | Delete Messages (`inbox:delete`) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`OWNER`** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
-| **`ADMIN`** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
-| **`EDITOR`** | Yes | Yes *(Drafts & edits only)* | **No (`403`)** | **No (`403`)** | Yes | Yes | **No (`403`)** | Yes | Yes | **No (`403`)** |
-| **`VIEWER`** | Yes | **No (`403`)** | **No (`403`)** | **No (`403`)** | Yes | **No (`403`)** | **No (`403`)** | Yes | **No (`403`)** | **No (`403`)** |
+| Role | CMS Read (`cms:read`) | Create / Edit (`cms:write`) | Publish / Unpublish (`cms:publish`) | Delete Content (`cms:delete`) | Site Profile (`profile:write`) | Primary CV Upload / Replace (`cv:write`) | Media Preview (`media:read`) | Project / Edu Media (`media:write`) | Delete Media (`media:delete`) | Inbox Read (`inbox:read`) | Inbox Status (`inbox:write`) | Delete Messages (`inbox:delete`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`OWNER`** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| **`ADMIN`** | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| **`EDITOR`** | Yes | Yes *(Drafts & edits only)* | **No (`403`)** | **No (`403`)** | **No (`403`)** | **No (`403`)** | Yes | Yes | **No (`403`)** | Yes | Yes | **No (`403`)** |
+| **`VIEWER`** | Yes | **No (`403`)** | **No (`403`)** | **No (`403`)** | **No (`403`)** | **No (`403`)** | Yes | **No (`403`)** | **No (`403`)** | Yes | **No (`403`)** | **No (`403`)** |
 
 - Attempting to create a `Project`, `Education Entry`, or `Experience Entry` with `publicationStatus: "published"`, or passing `publicationStatus` on `PATCH`, requires `cms:publish` (`403 Forbidden` for `EDITOR`).
+- Modifying `Site Profile` (`PUT /api/admin/site-profile`) requires `profile:write` and uploading/replacing `Primary CV` (`PUT /api/admin/media/primary-cv`) requires `cv:write` (`OWNER` and `ADMIN` only; `403 Forbidden` for `EDITOR` and `VIEWER`).
 - Additional user management, account creation, and role-assignment UI remain deferred to v2+.
 
 ---
@@ -221,7 +222,7 @@ Implemented in [src/server/modules/media/](../../src/server/modules/media/) usin
 - **PDF Safety Checks:** Requires byte-0 `%PDF-1.x`/`%PDF-2.x` header, trailing `%%EOF` marker, and rejects active `/JavaScript`, `/JS`, and `/Launch` tokens (including PDF `#XX` hex-escaped names such as `/J#61vaScript`).
 
 ### Access Control, Viewing Policy, Contact Anti-Spam & Admin UI Hygiene
-- **Authorization (Confirmed v1 Matrix):** All `/api/admin/media/*` routes enforce Bearer JWT + server-side permissions: `media:read` (`OWNER`, `ADMIN`, `EDITOR`, `VIEWER`) for draft/admin previews, `media:write` (`OWNER`, `ADMIN`, `EDITOR`) for uploads, presentation policy updates, and `Primary CV` replacement, and `media:delete` (`OWNER`, `ADMIN` only) for deletions.
+- **Authorization (Confirmed v1 Matrix):** All `/api/admin/media/*` routes enforce Bearer JWT + server-side permissions: `media:read` (`OWNER`, `ADMIN`, `EDITOR`, `VIEWER`) for draft/admin previews, `media:write` (`OWNER`, `ADMIN`, `EDITOR`) for project/education uploads and presentation policy updates, `cv:write` (`OWNER`, `ADMIN` only) for `Primary CV` upload/replacement, and `media:delete` (`OWNER`, `ADMIN` only) for deletions.
 - **Draft Isolation (IDOR Prevention):** Public `/api/media/*` routes strictly join parent `Publication Status = 'published'`. Assets, presentations, and supporting documents belonging to `Draft` parents return `404` identically to nonexistent UUIDs. Admin preview routes (`/api/admin/media/*`) return `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow`.
 - **Admin CMS UI (`/admin`) Session & Preview Hygiene:** Access JWTs live strictly in React heap memory (never `localStorage`/`sessionStorage`), refreshing transparently via the `HttpOnly` cookie on `401`. Protected draft/CV previews in the React 19 UI are fetched with `Authorization: Bearer` headers into revocable in-memory `Blob` URLs (never placing tokens in URLs or DOM attributes). `/admin` emits both `<meta name="robots" content="noindex, nofollow">` and HTTP `X-Robots-Tag: noindex, nofollow` + `Cache-Control: private, no-store`.
 - **Public Contact Form Anti-Spam (`POST /api/contact`):** Protected by strict Zod validation, a hidden `website` honeypot field (silently returning `202 Accepted` without DB insertion when populated), and a collision-free, non-evicting, memory-bounded per-IP `ContactRateLimiter` (default `5` requests per `15` min per trusted `request.ip`, returning `429` + `Retry-After`).

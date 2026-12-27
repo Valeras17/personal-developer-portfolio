@@ -4,8 +4,9 @@ import { AuthError } from "./types.js";
 
 /**
  * Canonical server-enforced v1 permissions derived from the confirmed role model:
- * - OWNER & ADMIN: Full administrative access.
- * - EDITOR: Create/edit content & manage media, but cannot publish/unpublish or delete.
+ * - OWNER & ADMIN: Full administrative access (including Site Profile and Primary CV).
+ * - EDITOR: Create/edit collection content & manage project/education media, but cannot
+ *   publish/unpublish, delete content/media, modify Site Profile, or modify/replace Primary CV.
  * - VIEWER: Read-only administrative access.
  */
 export const CMS_PERMISSIONS = [
@@ -13,6 +14,8 @@ export const CMS_PERMISSIONS = [
   "cms:write",
   "cms:publish",
   "cms:delete",
+  "profile:write",
+  "cv:write",
   "media:read",
   "media:write",
   "media:delete",

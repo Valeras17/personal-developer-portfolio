@@ -21,7 +21,7 @@ describe("RBAC Permissions, CMS Validation & Contact Rate Limiting (Unit)", () =
       expect(ROLE_PERMISSIONS.OWNER).toEqual(ROLE_PERMISSIONS.ADMIN);
     });
 
-    it("grants EDITOR create/edit/media-write/inbox-write while strictly denying publish and delete", () => {
+    it("grants EDITOR create/edit/media-write/inbox-write while strictly denying publish, delete, site profile, and primary CV changes", () => {
       const perms = getPermissionsForRoles(["EDITOR"]);
       expect(perms).toContain("cms:read");
       expect(perms).toContain("cms:write");
@@ -32,6 +32,8 @@ describe("RBAC Permissions, CMS Validation & Contact Rate Limiting (Unit)", () =
 
       expect(hasPermission(["EDITOR"], "cms:publish")).toBe(false);
       expect(hasPermission(["EDITOR"], "cms:delete")).toBe(false);
+      expect(hasPermission(["EDITOR"], "profile:write")).toBe(false);
+      expect(hasPermission(["EDITOR"], "cv:write")).toBe(false);
       expect(hasPermission(["EDITOR"], "media:delete")).toBe(false);
       expect(hasPermission(["EDITOR"], "inbox:delete")).toBe(false);
     });
@@ -45,6 +47,8 @@ describe("RBAC Permissions, CMS Validation & Contact Rate Limiting (Unit)", () =
       expect(hasPermission(["VIEWER"], "cms:write")).toBe(false);
       expect(hasPermission(["VIEWER"], "cms:publish")).toBe(false);
       expect(hasPermission(["VIEWER"], "cms:delete")).toBe(false);
+      expect(hasPermission(["VIEWER"], "profile:write")).toBe(false);
+      expect(hasPermission(["VIEWER"], "cv:write")).toBe(false);
       expect(hasPermission(["VIEWER"], "media:write")).toBe(false);
       expect(hasPermission(["VIEWER"], "media:delete")).toBe(false);
       expect(hasPermission(["VIEWER"], "inbox:write")).toBe(false);

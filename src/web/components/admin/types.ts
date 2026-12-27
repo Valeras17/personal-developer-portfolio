@@ -5,6 +5,8 @@ export type CmsPermission =
   | "cms:write"
   | "cms:publish"
   | "cms:delete"
+  | "profile:write"
+  | "cv:write"
   | "media:read"
   | "media:write"
   | "media:delete"

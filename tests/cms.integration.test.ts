@@ -360,7 +360,157 @@ describe("Admin CMS API, 4-Role RBAC, Cascading Media Cleanup & Contact Inbox (P
         ).statusCode
       ).toBe(200);
 
-      // 5. OWNER cleans up education entry cleanly.
+      // 5. Site Profile & Primary CV RBAC alignment:
+      // - OWNER & ADMIN can update Site Profile and upload/replace Primary CV (200)
+      // - EDITOR & VIEWER receive 403 for both operations (while retaining GET read access)
+      const siteProfilePayload = {
+        siteTitle: "Portfolio Title",
+        headline: "Full Stack Engineer",
+        intro: "Building resilient web systems.",
+        aboutHeading: "About",
+        aboutBio: "Detailed engineering background.",
+        defaultSeoDescription: "Personal developer portfolio.",
+      };
+
+      const makeCvRequest = (title: string) =>
+        buildMultipartPayload({
+          fields: { title },
+          files: [
+            {
+              filename: "resume.pdf",
+              contentType: "application/pdf",
+              content: createTestPdf({ bodyText: title }),
+            },
+          ],
+        });
+
+      // VIEWER receives 403 on Site Profile & Primary CV updates
+      expect(
+        (
+          await app.inject({
+            method: "PUT",
+            url: "/api/admin/site-profile",
+            headers: { authorization: `Bearer ${viewerToken}` },
+            payload: siteProfilePayload,
+          })
+        ).statusCode
+      ).toBe(403);
+
+      const viewerCvReq = makeCvRequest("Viewer Blocked CV");
+      expect(
+        (
+          await app.inject({
+            method: "PUT",
+            url: "/api/admin/media/primary-cv",
+            headers: { ...viewerCvReq.headers, authorization: `Bearer ${viewerToken}` },
+            payload: viewerCvReq.payload,
+          })
+        ).statusCode
+      ).toBe(403);
+
+      // EDITOR receives 403 on Site Profile & Primary CV updates (while GET stays 200)
+      expect(
+        (
+          await app.inject({
+            method: "PUT",
+            url: "/api/admin/site-profile",
+            headers: { authorization: `Bearer ${editorToken}` },
+            payload: siteProfilePayload,
+          })
+        ).statusCode
+      ).toBe(403);
+
+      const editorCvReq = makeCvRequest("Editor Blocked CV");
+      expect(
+        (
+          await app.inject({
+            method: "PUT",
+            url: "/api/admin/media/primary-cv",
+            headers: { ...editorCvReq.headers, authorization: `Bearer ${editorToken}` },
+            payload: editorCvReq.payload,
+          })
+        ).statusCode
+      ).toBe(403);
+
+      // ADMIN can update Site Profile and upload/replace Primary CV (200)
+      expect(
+        (
+          await app.inject({
+            method: "PUT",
+            url: "/api/admin/site-profile",
+            headers: { authorization: `Bearer ${adminToken}` },
+            payload: { ...siteProfilePayload, siteTitle: "Admin Updated Title" },
+          })
+        ).statusCode
+      ).toBe(200);
+
+      const adminCvReq = makeCvRequest("Admin Uploaded CV");
+      expect(
+        (
+          await app.inject({
+            method: "PUT",
+            url: "/api/admin/media/primary-cv",
+            headers: { ...adminCvReq.headers, authorization: `Bearer ${adminToken}` },
+            payload: adminCvReq.payload,
+          })
+        ).statusCode
+      ).toBe(200);
+
+      // OWNER can update Site Profile and replace Primary CV (200)
+      expect(
+        (
+          await app.inject({
+            method: "PUT",
+            url: "/api/admin/site-profile",
+            headers: { authorization: `Bearer ${ownerToken}` },
+            payload: { ...siteProfilePayload, siteTitle: "Owner Updated Title" },
+          })
+        ).statusCode
+      ).toBe(200);
+
+      const ownerCvReq = makeCvRequest("Owner Replaced CV");
+      expect(
+        (
+          await app.inject({
+            method: "PUT",
+            url: "/api/admin/media/primary-cv",
+            headers: { ...ownerCvReq.headers, authorization: `Bearer ${ownerToken}` },
+            payload: ownerCvReq.payload,
+          })
+        ).statusCode
+      ).toBe(200);
+
+      // EDITOR & VIEWER can still read Site Profile & Primary CV metadata/preview read-only (200)
+      expect(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/api/admin/site-profile",
+            headers: { authorization: `Bearer ${editorToken}` },
+          })
+        ).statusCode
+      ).toBe(200);
+      expect(
+        (
+          await app.inject({
+            method: "GET",
+            url: "/api/admin/media/primary-cv",
+            headers: { authorization: `Bearer ${editorToken}` },
+          })
+        ).statusCode
+      ).toBe(200);
+
+      // 6. OWNER cleans up education entry & Primary CV cleanly.
+      expect(
+        (
+          await app.inject({
+            method: "DELETE",
+            url: "/api/admin/media/primary-cv",
+            headers: { authorization: `Bearer ${ownerToken}` },
+          })
+        ).statusCode
+      ).toBe(200);
+
       expect(
         (
           await app.inject({

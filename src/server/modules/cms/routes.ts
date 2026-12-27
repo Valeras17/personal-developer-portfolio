@@ -93,6 +93,7 @@ export const cmsRoutes: FastifyPluginAsync<CmsRoutesOptions> = async (app, optio
   const canWrite = [requireAuth, requirePermission("cms:write")];
   const canPublish = [requireAuth, requirePermission("cms:publish")];
   const canDelete = [requireAuth, requirePermission("cms:delete")];
+  const canWriteProfile = [requireAuth, requirePermission("profile:write")];
 
   // Enforce no-store caching and noindex directives on all admin CMS API responses.
   app.addHook("onSend", async (_request, reply, payload) => {
@@ -380,7 +381,7 @@ export const cmsRoutes: FastifyPluginAsync<CmsRoutesOptions> = async (app, optio
     return reply.code(200).send({ siteProfile: profile });
   });
 
-  app.put("/site-profile", { preHandler: canWrite }, async (request, reply) => {
+  app.put("/site-profile", { preHandler: canWriteProfile }, async (request, reply) => {
     if (!app.db) throw new CmsError(503, "CMS_UNAVAILABLE", "CMS service unavailable");
     const body = parseBody(upsertSiteProfileSchema, request.body);
     const profile = await upsertSiteProfile(app.db, body);
