@@ -182,6 +182,32 @@ export const envSchema = z
       .min(10)
       .max(100_000)
       .default(10_000),
+    MEDIA_STORAGE_DIR: z.string().trim().min(1).default("./storage/media"),
+    MEDIA_MAX_IMAGE_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1024)
+      .max(52_428_800)
+      .default(10_485_760),
+    MEDIA_MAX_VIDEO_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1024)
+      .max(94_371_840) // Keep strictly below Cloudflare Free Plan 100 MB request cap
+      .default(26_214_400),
+    MEDIA_MAX_PDF_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1024)
+      .max(52_428_800)
+      .default(15_728_640),
+    MEDIA_MAX_TOTAL_BYTES: z.coerce
+      .number()
+      .int()
+      .min(10_240)
+      .max(53_687_091_200) // Up to 50 GiB configurable ceiling
+      .default(524_288_000),
+    MEDIA_MAX_CONCURRENT_UPLOADS: z.coerce.number().int().min(1).max(32).default(3),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),

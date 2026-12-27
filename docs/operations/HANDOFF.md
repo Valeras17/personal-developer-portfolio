@@ -44,9 +44,10 @@ Docker on the Windows dev machine is strictly an optional local development conv
 
 ## 4. Current Position & Immediate Next Step
 
-- **Completed Through:** Task 5 (Independent Task 4 security review & publication `6e49f23`, persistent 6-step capability-first workflow in [AGENTS.md](../../AGENTS.md), documentation tree refactoring, visual checkbox tracker in [TASKS.md](../project-management/TASKS.md), future Visitor Activity & Security Logging backlog in [FEATURES.md](../project-management/FEATURES.md), and updated Git governance policy).
-- **Immediate Next Functional Task:** **Task 6 — Local Private Media Storage, Validation, Streaming & Viewing Policy** (follow the 6-step Capability-First Discovery Workflow in [AGENTS.md](../../AGENTS.md) Section 2 before writing custom code).
-- **Open Owner Decision Before Task 7 (Admin CMS):** Confirm granular CMS permissions for `ADMIN`, `EDITOR`, and `VIEWER` ([AUTH_AND_SECURITY.md](../security/AUTH_AND_SECURITY.md) Section 2).
+- **Completed Through:** Task 6 (Local private media storage outside public/Astro roots, pinned pure-JS `@fastify/multipart`/`file-type`/`range-parser`/`content-disposition`, lossless JPEG/PNG/WebP EXIF stripping, SVG/active-PDF blocking, streaming `.part` cleanup, advisory-locked aggregate storage quotas, HTTP `Range` video streaming, `ADR 0002` view-only & `allowDownload` enforcement, `OWNER`-only `/api/admin/media/*` endpoints, and `47/47` passing tests).
+- **Immediate Next Functional Task:** **Task 7 — Admin CMS Backend API, React 19 Structured UI & Contact Inbox** (follow the 6-step Capability-First Discovery Workflow in [AGENTS.md](../../AGENTS.md) Section 2 before writing custom code).
+- **Open Owner Decision Before Task 7:** Confirm granular CMS & media permissions for `ADMIN`, `EDITOR`, and `VIEWER` ([AUTH_AND_SECURITY.md](../security/AUTH_AND_SECURITY.md) Section 2 & Section 10). Task 6 applied the smallest safe policy (`OWNER`-only on `/api/admin/media/*`).
+- **Task 7 Media Consistency Note:** Deleting a parent `Project` or `Education Entry` cascades child media DB rows (`ON DELETE CASCADE`), so Task 7 parent-delete services must collect child `storageKey`s before DB deletion and unlink disk files via `PrivateMediaStorage.deleteStoredFile()` after commit.
 
 ---
 

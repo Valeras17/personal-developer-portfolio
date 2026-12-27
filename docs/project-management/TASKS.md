@@ -18,15 +18,20 @@ This tracker records work status, verified outcomes, commits, and blockers. Requ
 - [x] **Task 2 — Database Foundation** (`a38cf1e`) — PostgreSQL + Drizzle ORM layer & initial 12-table migration `0000`
 - [x] **Task 3 — Documentation Infrastructure & GitHub Remote** (`2fce0af`) — Living trackers, migration guide, and safe `origin` setup
 - [x] **Task 4 — Owner Authentication, Sessions & Core Security Hardening** (`6e49f23`, pushed to `origin/main`) — Argon2id, HS256 JWT, cookie-only refresh families, CSRF, TOCTOU-safe login rate limiting, `--bootstrap-owner` CLI, and independent security review hardening
-- [x] **Task 5 — Security Review, V.A.L.E.R.A. Forge Workflow Enforcement & Documentation Refactoring** (`6e49f23` + Phase B–E commit — see `git log`)
+- [x] **Task 5 — Security Review, V.A.L.E.R.A. Forge Workflow Enforcement & Documentation Refactoring** (`6e49f23`, `4a4b0a9`, pushed to `origin/main`)
   - [x] Phase A: Independent Task 4 security & standards review, Argon2id verification, defect fixes, commit (`6e49f23`), and push to `origin/main`
   - [x] Phase B: Mandatory 6-step capability-first workflow & platform taxonomy in `AGENTS.md`
   - [x] Phase C: Documentation tree restructuring (`docs/{database,security,operations,project-management}/`), deduplication, and visual checkbox tracker
   - [x] Phase D: Future Visitor Activity & Security Logging backlog entry in `FEATURES.md`
   - [x] Phase E: Updated Git commit-and-push governance policy & safety hook alignment
-  - [x] Phase F: Full verification (`156/156` links, `AGENTS.md` `15.7 KB < 24 KB`, `drizzle-kit check`, `typecheck`, `build`, `33/33` tests), commit, and push to `origin/main`
-- [ ] **Task 6 — Local Private Media Storage, Validation, Streaming & Viewing Policy** *(Next Planned Functional Task)*
-- [ ] **Task 7 — Admin CMS Backend API, React 19 Structured UI & Contact Inbox** *(Planned — requires owner decision on non-`OWNER` role permissions first)*
+  - [x] Phase F: Full verification (`156/156` links, `AGENTS.md` `15.7 KB < 24 KB`, `drizzle-kit check`, `typecheck`, `build`, `33/33` tests), commit (`4a4b0a9`), and push to `origin/main`
+- [x] **Task 6 — Local Private Media Storage, Validation, Streaming & Viewing Policy** *(see `git log` for Task 6 commit)*
+  - [x] Capability-first discovery & pinned pure-JS media dependencies (`@fastify/multipart@10.1.10`, `file-type@22.4.0`, `range-parser@2.0.0`, `content-disposition@3.1.0`)
+  - [x] Private local storage outside public roots (`MEDIA_STORAGE_DIR`), strict UUID `storageKey`, symlink protection, streaming `.part` cleanup, upload concurrency cap, and advisory-locked aggregate storage quotas
+  - [x] Multi-layer magic-byte & anti-spoofing validation, SVG/active-PDF blocking, and lossless pure-JS JPEG/PNG/WebP EXIF/metadata stripping
+  - [x] Public view-only/Range streaming routes (`/api/media/*`) enforcing parent `Publication Status` & `Project Presentation` `allowDownload`, plus `OWNER`-only upload/delete/draft-preview routes (`/api/admin/media/*`)
+  - [x] Comprehensive unit + real PostgreSQL integration tests (`47/47` total passing), isolated `npm ci --omit=dev` smoke test (`0` native binaries, `0` prod vulnerabilities), and canonical doc updates
+- [ ] **Task 7 — Admin CMS Backend API, React 19 Structured UI & Contact Inbox** *(Next Planned Functional Task — requires owner decision on non-`OWNER` role permissions first)*
 - [ ] **Task 8 — Public SSR Portfolio Pages, Space-Inspired Design System & GSAP 3 Choreography** *(Planned)*
 - [ ] **Task 9 — Public SEO, Search Visibility, Accessibility & Core Web Vitals Audit** *(Planned)*
 - [ ] **Task 10 — Built-In Cookie-Free Analytics, Structured Activity & Security Audit Logging** *(Planned)*
@@ -61,23 +66,27 @@ This tracker records work status, verified outcomes, commits, and blockers. Requ
 - **Summary:** Implemented 4-role DB schema & migration `0001` (`users`, `roles`, `user_roles`, `refresh_token_sessions`, partial unique indexes for single-`OWNER` and single-active-token-per-family, static 4-role catalog with zero default accounts), Node `>= 24.7.0` built-in Argon2id + startup self-check, strict 15-min HS256 JWT (`jose@6.3.1`), 7-day cookie-only opaque refresh rotation/reuse revocation under PostgreSQL advisory locking, `@fastify/cookie@11.1.6` + `@fastify/helmet@13.2.1`, CSRF origin/`rawHeaders`/`Sec-Fetch-Mode` allowlist checks, anti-spoofing `TRUST_PROXY`, TOCTOU-safe two-tier bounded login rate limiter, `--bootstrap-owner` CLI, and [AUTH_AND_SECURITY.md](../security/AUTH_AND_SECURITY.md). Resolved all 3 High, 5 Medium, and 6 Low findings from independent two-axis security review (including [BUG-001](./BUGS.md)).
 - **Verification:** `drizzle-kit check`, `typecheck` (`0` errors/warnings/hints), `build`, `6/6` Vitest suites (`33/33` tests including real PostgreSQL concurrency/spoofing/flood/constraint tests), isolated `npm ci --omit=dev` smoke test (`0` native binaries, `0` prod vulnerabilities).
 
-### Task 5 — Security Review, V.A.L.E.R.A. Forge Workflow Enforcement & Documentation Refactoring
-- **Completed & Published:** `2026-12-28` (Task 4 commit `6e49f23` + separate Phase B–E commit pushed to `origin/main`)
+### Task 5 — Security Review, V.A.L.E.R.A. Forge Workflow Enforcement & Documentation Refactoring (`6e49f23`, `4a4b0a9`)
+- **Completed & Published:** `2026-12-28` (Task 4 commit `6e49f23` + Phase B–E commit `4a4b0a9` pushed to `origin/main`)
 - **Summary:** Completed independent two-axis security & standards review of Task 4 (fixing 3 High, 5 Medium, and 6 Low findings and publishing `6e49f23`), enforced the persistent 6-step Capability-First Discovery Workflow & customization taxonomy in [AGENTS.md](../../AGENTS.md) (`15.7 KB` < 24 KB Antigravity rule cap), reorganized supporting docs cleanly into `docs/{database,security,operations,project-management}/` with zero duplication or empty directories, redesigned `TASKS.md` with visual checkboxes, added the future Visitor Activity & Security Logging backlog (`F-OBS-01`–`F-OBS-03`) in [FEATURES.md](./FEATURES.md), and updated Git commit-and-push governance across `AGENTS.md` and `.agents/hooks/git-secret-guard.mjs`.
 - **Verification:** `156/156` relative Markdown links valid (`0` broken), `0` secrets, `0` empty docs dirs, `12` discoverable skills, safety hook verified (`4` allowed / `14` destructive denied), `drizzle-kit check`, `typecheck` (`0` errors/warnings/hints), `build`, `6/6` suites (`33/33` tests).
+
+### Task 6 — Local Private Media Storage, Validation, Streaming & Viewing Policy
+- **Completed & Published:** `2026-12-28` (see `git log` for commit hash pushed to `origin/main`)
+- **Summary:** Executed mandatory 6-step capability-first discovery, pinned 4 pure-JS dependencies (`@fastify/multipart@10.1.10`, `file-type@22.4.0`, `range-parser@2.0.0`, `content-disposition@3.1.0`), and implemented [src/server/modules/media/](../../src/server/modules/media/) without requiring new DB migrations (reusing `drizzle/0000` media tables). Enforced private filesystem storage outside web/Astro roots (`MEDIA_STORAGE_DIR`), strict UUID `storageKey` containment, `lstat`/`realpath` symlink rejection, streaming byte-limited `.part` staging with guaranteed partial-file cleanup, per-process upload concurrency cap, advisory-locked aggregate storage quotas, multi-layer magic-byte/extension/MIME anti-spoofing validation, SVG/HTML/active-PDF (`/JavaScript`, `/JS`, `/Launch`, `#XX`-escaped) rejection, lossless pure-JS JPEG/PNG/WebP EXIF/XMP/IPTC/comment/trailing-byte stripping, transactional DB/FS upload/replace/delete consistency, RFC 9110 HTTP `Range` (`206`/`416`/`HEAD`) video streaming, strict `ADR 0002` view-only & `allowDownload` enforcement, `Draft` `404` isolation, `OWNER`-only `/api/admin/media/*` endpoints, and storage-path log redaction.
+- **Verification:** `drizzle-kit check` (`Everything's fine`), `typecheck` (`0` errors/warnings/hints), `build`, `8/8` Vitest suites (`47/47` tests including 12 media unit tests and real PostgreSQL media integration tests), isolated `npm ci --omit=dev` production smoke test (`116` packages, `0` native binaries, `0` vulnerabilities, production boot `/api/health` `200`, `/` `200`, `/api/media/primary-cv` `404`, unauth upload `401`), Markdown link check, and secret scan. Live Android/Termux on-device verification remains deferred to Task 11.
 
 ---
 
 ## Active Task
 
-*No task currently in progress — ready to start **Task 6 — Local Private Media Storage, Validation, Streaming & Viewing Policy** once instructed by the owner.*
+*No task currently in progress — ready to start **Task 7 — Admin CMS Backend API, React 19 Structured UI & Contact Inbox** once the owner confirms non-`OWNER` (`ADMIN`, `EDITOR`, `VIEWER`) role permissions and authorizes starting Task 7.*
 
 ---
 
 ## Planned & Blocked Roadmap
 
-- **Task 6 — Local Private Media Storage, Validation, Streaming & Viewing Policy** (`F-MED-01`–`F-MED-05`, `ADR 0002`): Private local filesystem storage, quotas, magic-byte MIME validation (`file-type`), HTTP `Range` video streaming, inline PDF viewing, server-enforced `Publication Status` & `Project Presentation` `allowDownload`.
-- **Task 7 — Admin CMS Backend API, React 19 Structured UI & Contact Inbox** (`F-CMS-01`–`F-CMS-06`, `F-CNT-01`–`F-CNT-03`): Protected CMS endpoints & structured React 19 UI across all 6 v1 sections + `Contact Message` inbox & anti-spam form. *Open decision before starting:* confirm granular CMS permissions for `ADMIN`, `EDITOR`, and `VIEWER`.
+- **Task 7 — Admin CMS Backend API, React 19 Structured UI & Contact Inbox** (`F-CMS-01`–`F-CMS-06`, `F-CNT-01`–`F-CNT-03`): Protected CMS endpoints & structured React 19 UI across all 6 v1 sections + `Contact Message` inbox & anti-spam form. *Open decision before starting:* confirm granular CMS/media permissions for `ADMIN`, `EDITOR`, and `VIEWER`. *Implementation note:* deleting a parent `Project` or `Education Entry` must collect & unlink child `storageKey` files after DB commit (`ON DELETE CASCADE`).
 - **Task 8 — Public SSR Portfolio Pages, Space-Inspired Design System & GSAP 3 Choreography** (`F-PUB-01`–`F-PUB-06`, `F-VIS-01`–`F-VIS-04`): All 6 public English SSR sections, externalized UI copy dictionaries (v2+ i18n readiness), Light/Dark CSS tokens, Mobile-First layout, selective GSAP 3 plugins, and `prefers-reduced-motion`.
 - **Task 9 — Public SEO, Search Visibility, Accessibility & Core Web Vitals Audit** (`F-SEO-01`–`F-SEO-08`): Dynamic `sitemap.xml`, `robots.txt`, canonical URLs, per-page metadata, Schema.org JSON-LD, Open Graph, strict nonce CSP, and `web-quality-audit` verification.
 - **Task 10 — Built-In Cookie-Free Analytics, Structured Activity & Security Audit Logging** (`F-ANL-01`–`F-ANL-03`, `F-OBS-01`–`F-OBS-03`): Separate HTTP access logging, security/admin audit logging, and privacy-safe cookie-free visitor analytics with retention bounds and privacy review.

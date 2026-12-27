@@ -25,6 +25,12 @@ import {
   type JwtConfig,
 } from "./modules/auth/index.js";
 import { healthRoutes } from "./modules/health/routes.js";
+import {
+  MediaError,
+  mediaRoutes,
+  type MediaLimitsConfig,
+  type PrivateMediaStorage,
+} from "./modules/media/index.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -50,8 +56,12 @@ export interface BuildAppOptions {
   enableDb?: boolean;
   /** Enable authentication routes (`/api/auth/*`); defaults to true when DB and JWT secret are configured. */
   enableAuth?: boolean;
+  /** Enable private media routes (`/api/media/*` & `/api/admin/media/*`); defaults to true when auth and DB are enabled. */
+  enableMedia?: boolean;
   /** Optional externally managed DatabaseClient (primarily for integration tests). */
   dbClient?: DatabaseClient;
+  /** Optional custom PrivateMediaStorage instance (primarily for isolated tests). */
+  mediaStorage?: PrivateMediaStorage;
   /** Optional custom LoginRateLimiter instance (primarily for deterministic tests). */
   loginRateLimiter?: LoginRateLimiter;
   /** Optional deterministic clock override for JWT / session tests. */
@@ -71,7 +81,9 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     enableWeb = true,
     enableDb = Boolean(options.dbClient || options.env.DATABASE_URL),
     enableAuth,
+    enableMedia,
     dbClient: externalDbClient,
+    mediaStorage: externalMediaStorage,
     loginRateLimiter: externalRateLimiter,
     authNow,
     logStream,
@@ -158,6 +170,33 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       return reply.code(error.statusCode).send({ error: error.message });
     }
 
+    if (error instanceof MediaError) {
+      if (error.statusCode >= 500) {
+        request.log.error({ code: error.code, statusCode: error.statusCode }, "Media infrastructure error");
+      } else {
+        request.log.warn({ code: error.code, statusCode: error.statusCode }, "Media request rejected");
+      }
+      return reply.code(error.statusCode).send({ error: error.message });
+    }
+
+    const fastifyCode = (error as { code?: unknown }).code;
+    if (
+      fastifyCode === "FST_REQ_FILE_TOO_LARGE" ||
+      fastifyCode === "FST_FILES_LIMIT" ||
+      fastifyCode === "FST_PARTS_LIMIT" ||
+      fastifyCode === "FST_FIELDS_LIMIT" ||
+      fastifyCode === "FST_INVALID_MULTIPART_CONTENT_TYPE"
+    ) {
+      const status = fastifyCode === "FST_REQ_FILE_TOO_LARGE" ? 413 : 400;
+      request.log.warn({ code: fastifyCode, statusCode: status }, "Multipart upload rejected");
+      return reply.code(status).send({
+        error:
+          status === 413
+            ? "Uploaded file exceeds maximum allowed size"
+            : "Invalid multipart upload request",
+      });
+    }
+
     request.log.error({ err: error }, "Unhandled request error");
     const statusCode =
       typeof (error as { statusCode?: unknown }).statusCode === "number"
@@ -224,6 +263,24 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       jwtConfig,
       loginRateLimiter,
     });
+
+    const shouldEnableMedia = enableMedia ?? Boolean(activeDbClient);
+    if (shouldEnableMedia) {
+      const mediaLimits: MediaLimitsConfig = {
+        storageDir: env.MEDIA_STORAGE_DIR,
+        maxImageBytes: env.MEDIA_MAX_IMAGE_BYTES,
+        maxVideoBytes: env.MEDIA_MAX_VIDEO_BYTES,
+        maxPdfBytes: env.MEDIA_MAX_PDF_BYTES,
+        maxTotalBytes: env.MEDIA_MAX_TOTAL_BYTES,
+        maxConcurrentUploads: env.MEDIA_MAX_CONCURRENT_UPLOADS,
+      };
+      await app.register(mediaRoutes, {
+        prefix: "/api",
+        limits: mediaLimits,
+        jwtConfig,
+        storage: externalMediaStorage,
+      });
+    }
   }
 
   // Mount Astro 7 compiled client assets and official @astrojs/node middleware when built output exists.

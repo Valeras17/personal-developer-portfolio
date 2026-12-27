@@ -1,10 +1,10 @@
 # Security & Authentication Architecture (`docs/security/AUTH_AND_SECURITY.md`)
 
 > **Last Updated:** 2026-12-28  
-> **Implementation Module:** [src/server/modules/auth/](../../src/server/modules/auth/) · [src/server/cli/bootstrap-owner.ts](../../src/server/cli/bootstrap-owner.ts) · [drizzle/0001_add_auth_and_sessions.sql](../../drizzle/0001_add_auth_and_sessions.sql)  
-> **Canonical References:** [PROJECT_SPEC.md](../../PROJECT_SPEC.md) · [GLOSSARY.md](../../GLOSSARY.md) · [MIGRATIONS.md](../database/MIGRATIONS.md) · [ADR 0001](../adr/0001-realme-gt-neo-3-termux-primary-server.md)
+> **Implementation Modules:** [src/server/modules/auth/](../../src/server/modules/auth/) · [src/server/modules/media/](../../src/server/modules/media/) · [src/server/cli/bootstrap-owner.ts](../../src/server/cli/bootstrap-owner.ts) · [drizzle/0001_add_auth_and_sessions.sql](../../drizzle/0001_add_auth_and_sessions.sql)  
+> **Canonical References:** [PROJECT_SPEC.md](../../PROJECT_SPEC.md) · [GLOSSARY.md](../../GLOSSARY.md) · [MIGRATIONS.md](../database/MIGRATIONS.md) · [ADR 0001](../adr/0001-realme-gt-neo-3-termux-primary-server.md) · [ADR 0002](../adr/0002-view-only-media-and-native-browser-pdf.md)
 
-This document records the implemented authentication architecture, cryptographic parameters, session lifecycle, CSRF defenses, login rate limiting, `OWNER` bootstrap procedure, secret handling, and known operational security boundaries for `personal-developer-portfolio`.
+This document records the implemented authentication architecture, private media storage security controls, cryptographic parameters, session lifecycle, CSRF defenses, login rate limiting, `OWNER` bootstrap procedure, secret handling, and known operational security boundaries for `personal-developer-portfolio`.
 
 ---
 
@@ -182,20 +182,56 @@ The first `OWNER` account is **never** created automatically at server startup, 
   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
   ```
 - **Log Redaction ([src/server/logging/logger.ts](../../src/server/logging/logger.ts)):**
-  - Pino automatically redacts `req.headers.authorization`, `req.headers.cookie`, `res.headers["set-cookie"]`, `err.params`, `password`, `passwordHash`, `password_hash`, `token`, `tokenHash`, `token_hash`, `secret`, `jwtAccessSecret`, `accessToken`, `access_token`, `refreshToken`, `refresh_token`, `sessionId`, `databaseUrl`, `connectionString`, and nested wildcard variants.
-  - `sanitizeErrorForLogging()` / `sanitizeErrorMessage()` strips `DrizzleQueryError` SQL parameter dumps (`err.params`, `err.query`, `Failed query: ...\nparams: ...`) from Pino logs and CLI `stderr` while preserving safe PostgreSQL error codes and constraint names.
+  - Pino automatically redacts `req.headers.authorization`, `req.headers.cookie`, `res.headers["set-cookie"]`, `err.params`, `err.path`, `err.dest`, `password`, `passwordHash`, `password_hash`, `token`, `tokenHash`, `token_hash`, `secret`, `jwtAccessSecret`, `accessToken`, `access_token`, `refreshToken`, `refresh_token`, `sessionId`, `databaseUrl`, `connectionString`, `storageKey`, `storagePath`, `filePath`, `tempPath`, `MEDIA_STORAGE_DIR`, and nested wildcard variants.
+  - `sanitizeErrorForLogging()` / `sanitizeErrorMessage()` strips `DrizzleQueryError` SQL parameter dumps (`err.params`, `err.query`, `Failed query: ...\nparams: ...`) and scrubs resolved `MEDIA_STORAGE_DIR` paths plus `err.path`/`err.dest` from Pino logs and CLI `stderr` while preserving safe PostgreSQL error codes and constraint names.
   - `sanitizeUrlForLogging()` strips embedded URL userinfo, redacts `#fragments`, handles both `&` and `;` query separators plus partial percent-encoding, and redacts sensitive query-parameter values (`token`, `password`, `passwd`, `pwd`, `pass`, `secret`, `key`, `jwt`, `session`, `auth`, `cookie`, `bearer`, `credential`, `sig`) before logging `req.url`.
 
 ---
 
-## 10. Operational Security Limitations & Deferred Hardening
+## 10. Private Media Storage, Validation & Viewing Policy
+
+Implemented in [src/server/modules/media/](../../src/server/modules/media/) using 100% pure-JS runtime dependencies (`@fastify/multipart@10.1.10`, `file-type@22.4.0`, `range-parser@2.0.0`, `content-disposition@3.1.0`) and Node.js 24 built-ins, enforcing [ADR 0002](../adr/0002-view-only-media-and-native-browser-pdf.md) and `Q6–Q8`/`Q16`:
+
+### Private Filesystem Containment & Path Safety
+- **Private Storage Root (`MEDIA_STORAGE_DIR`):** Stored strictly outside public web and Astro build directories (default `./storage/media`). `PrivateMediaStorage` rejects startup if `MEDIA_STORAGE_DIR` resolves inside `src/web`, `dist/web`, or `public`.
+- **Opaque Server-Generated Keys:** Uploaded files are never stored using client-provided paths or filenames. Files are written under `<bucket>/<uuid>.<canonicalExt>` (`project-assets`, `project-presentations`, `supporting-documents`, `primary-cv`), validated against a strict UUID allowlist regex (`isValidStorageKey()`). `storageKey` is stripped from all API responses.
+- **Symlink & Traversal Protection:** Both reads and deletes enforce `lstat` checks (rejecting symlinks and non-regular files on the target and bucket directory) plus `fs.realpath` containment checks inside `MEDIA_STORAGE_DIR`.
+- **Streaming Limits, Cleanup & Quotas:**
+  - Incoming multipart uploads (`files: 1`, `fields: 15`, `parts: 20`) stream directly to isolated `tmp/<uuid>.part` files (`0600` on POSIX) through a byte-limiting transform capped by `MEDIA_MAX_IMAGE_BYTES` (`10 MiB`), `MEDIA_MAX_VIDEO_BYTES` (`25 MiB`, capped `<= 90 MiB` below Cloudflare Free's `100 MB` request ceiling), and `MEDIA_MAX_PDF_BYTES` (`15 MiB`). Empty uploads, limit breaches, mid-stream aborts, and validation rejections always unlink `.part` files in `catch`/`finally`.
+  - Synchronous per-process upload concurrency semaphore (`MEDIA_MAX_CONCURRENT_UPLOADS`, default `3`) returns `429` before reading excess multipart bodies.
+  - Aggregate storage across `project_assets`, `project_presentations`, `supporting_documents`, and `primary_cv` is enforced transactionally under PostgreSQL advisory lock `pg_advisory_xact_lock(783412902)` against `MEDIA_MAX_TOTAL_BYTES` (default `500 MiB`).
+- **DB/Filesystem Consistency:**
+  - Uploads insert DB metadata first inside a PostgreSQL transaction and promote `tmp/<uuid>.part` -> `<bucket>/<uuid>.<ext>` before `COMMIT`; any DB constraint error or filesystem commit failure rolls back cleanly without orphan files or rows.
+  - `Primary CV` replacement unlinks the superseded disk file only **after** DB commit succeeds; `DELETE` operations execute DB delete + `deleteStoredFile()` inside one transaction so filesystem permission/safety failures roll back the DB delete cleanly.
+  - *Task 7 Implementation Note:* Because `projects` and `education_entries` use `ON DELETE CASCADE` for child media rows, Task 7 parent-record delete services must collect child `storageKey`s before deleting the parent row and unlink them after commit.
+
+### Content Validation, Active-Content Blocking & EXIF Stripping
+- **Strict Format Allowlist:** Only `image/jpeg`, `image/png`, `image/webp`, `video/mp4`, `video/webm`, and `application/pdf` are permitted. `SVG`, `HTML`, `XML`, `JavaScript`, `GIF`, Office documents, and unknown binaries are rejected (`415`).
+- **Signature & Anti-Spoofing Checks:** Leading-byte active-markup inspection + `file-type@22.4.0` magic-byte detection + declared MIME consistency + filename extension consistency catch spoofed `Content-Type` headers, mismatched extensions, and HTML/PDF polyglots.
+- **Lossless Raster Image Metadata Stripping ([sanitize-image.ts](../../src/server/modules/media/sanitize-image.ts)):** Pure-JS structural framing validates JPEG, PNG, and WebP containers, extracts `width`/`height`, removes trailing appended bytes after `IEND`/RIFF end, and losslessly strips `APP1` (EXIF/XMP), `APP12`, `APP13` (IPTC), `COM` from JPEG, `eXIf`/`tEXt`/`zTXt`/`iTXt`/`tIME` from PNG, and `EXIF`/`XMP ` from WebP (clearing `VP8X` flags and updating RIFF length) without native `sharp` binaries.
+- **PDF Safety Checks:** Requires byte-0 `%PDF-1.x`/`%PDF-2.x` header, trailing `%%EOF` marker, and rejects active `/JavaScript`, `/JS`, and `/Launch` tokens (including PDF `#XX` hex-escaped names such as `/J#61vaScript`).
+
+### Access Control, Viewing Policy & Streaming Headers
+- **Authorization (Smallest Safe v1 Policy):** All `/api/admin/media/*` mutating and draft-preview routes require `[requireAuth, requireRoles(["OWNER"])]` via Bearer access JWT (no cookie CSRF surface). Granular permissions for `ADMIN`, `EDITOR`, and `VIEWER` remain an open owner decision before Task 7.
+- **Draft Isolation (IDOR Prevention):** Public `/api/media/*` routes strictly join parent `Publication Status = 'published'`. Assets, presentations, and supporting documents belonging to `Draft` parents return `404` identically to nonexistent UUIDs. `OWNER` preview routes (`/api/admin/media/*`) return `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow`.
+- **View-Only & `allowDownload` Enforcement ([ADR 0002](../adr/0002-view-only-media-and-native-browser-pdf.md)):**
+  - Images, videos, `Supporting Documents`, and `Primary CV` are served strictly with `Content-Disposition: inline` (RFC 6266 via `content-disposition@3.1.0`) and have no download endpoints. `GET /api/media/primary-cv` also sets `X-Robots-Tag: noindex, nofollow` (`Q8`).
+  - `Project Presentations` default to `allowDownload = false`. `GET /api/media/project-presentations/:id/download` returns `403 Forbidden` unless `allowDownload = true` on a `Published` project, in which case it serves `Content-Disposition: attachment` with `Cache-Control: private, no-store`.
+- **Video HTTP `Range` Streaming:** Short `MP4`/`WebM` project assets advertise `Accept-Ranges: bytes`, parse byte ranges via `range-parser@2.0.0`, stream exact `206 Partial Content` byte slices, and reject unsatisfiable, malformed, or multi-range requests cleanly with `416` + `Content-Range: bytes */<size>` before setting binary `Content-Type` headers.
+- **Hardened Media Response Headers:** All `200`/`206` media responses emit `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-cache` (or `private, no-store` for downloads/admin), and strict per-type CSP (`default-src 'none'; frame-ancestors 'self'; object-src 'self'` for PDFs; `default-src 'none'; sandbox` for images and videos).
+
+---
+
+## 11. Operational Security Limitations & Deferred Hardening
 
 | Area | Current v1 Boundary / Limitation | Planned Resolution |
 | :--- | :--- | :--- |
-| **In-memory login rate limiter** | Counters reset on process restart; single-process scope only | Acceptable for single-process smartphone/Linux monolith; revisit only if multi-instance scaling is ever needed |
+| **In-memory login rate limiter & upload concurrency cap** | Counters and active-upload slots reset on process restart; single-process scope only | Acceptable for single-process smartphone/Linux monolith; revisit only if multi-instance scaling is ever needed |
 | **Access JWT statelessness (15 min)** | Compromised JWT remains valid up to 15 min unless user is deactivated or roles change in DB (checked on `requireAuth`) | Short 15-min TTL + DB user/role check on every protected request |
-| **Content-Security-Policy (CSP)** | `@fastify/helmet` currently sets `contentSecurityPolicy: false` so Astro 7 inline island hydration scripts are not broken | Add strict nonce/hash CSP in Tasks 8–9 once final public UI/GSAP scripts are settled |
-| **Termux OpenSSL Argon2id check** | Verified locally on Windows Node `24.22.1` / OpenSSL `3.5.9`; Android Termux Node `24.22.3` has **not** been tested live on-device yet; fallback libraries are unbenchmarked | Mandatory on-device verification in Task 11 (`S1 #4`); investigate pure-JS/WASM fallback only if on-device check fails |
+| **Content-Security-Policy (CSP)** | Media responses emit strict per-type CSP; global `@fastify/helmet` currently sets `contentSecurityPolicy: false` so Astro 7 inline island hydration scripts are not broken | Add strict nonce/hash CSP for HTML pages in Tasks 8–9 once final public UI/GSAP scripts are settled |
+| **Termux OpenSSL Argon2id & media filesystem check** | Verified locally on Windows Node `24.22.1` / OpenSSL `3.5.9`; Android Termux Node `24.22.3` (`node:crypto.argon2` and `MEDIA_STORAGE_DIR` POSIX `0700`/`0600` permissions) has **not** been tested live on-device yet | Mandatory on-device verification in Task 11 (`S1 #4`); investigate pure-JS/WASM Argon2 fallback only if on-device check fails |
+| **Pure-JS PDF active-content scanning** | Scans uncompressed and `#XX`-escaped PDF tokens (`/JavaScript`, `/JS`, `/Launch`), but does not decompress FlateDecode `/ObjStm` object streams or run ClamAV (`Q2.1`/`ADR 0001`) | Defense-in-depth via `OWNER`-only upload trust + `X-Content-Type-Options: nosniff` + strict PDF CSP (`default-src 'none'; frame-ancestors 'self'; object-src 'self'`) |
+| **Lossless JPEG EXIF stripping** | Removes `APP1` without re-encoding pixels (avoiding native `sharp`), so photos relying on EXIF Orientation tags are not auto-rotated | Documented v1 trade-off: pre-orient camera photos before upload if needed |
 | **Sliding 7-day refresh window** | Each refresh issues a 7-day child token with no absolute family ceiling yet | Evaluate optional absolute family max lifetime (e.g., 30 days) in a future hardening pass |
-| **Non-OWNER role permissions** | `ADMIN`, `EDITOR`, `VIEWER` exist in DB/JWT model, but granular CMS permissions are not yet defined | Open decision for owner before Task 7 CMS endpoints |
+| **Non-OWNER role permissions** | `ADMIN`, `EDITOR`, `VIEWER` exist in DB/JWT model, but granular CMS/media permissions are not yet defined; Task 6 restricts `/api/admin/media/*` strictly to `OWNER` | Open decision for owner before Task 7 CMS endpoints |
 | **Expired refresh-session row cleanup** | Expired/revoked rows remain in `refresh_token_sessions` for auditability until pruned | Add periodic retention pruning policy in Task 10 maintenance jobs |

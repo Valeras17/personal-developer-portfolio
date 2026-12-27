@@ -12,6 +12,8 @@ export const SENSITIVE_LOG_REDACT_PATHS: string[] = [
   'req.headers["x-api-key"]',
   'res.headers["set-cookie"]',
   "err.params",
+  "err.path",
+  "err.dest",
   "password",
   "passwordHash",
   "password_hash",
@@ -30,6 +32,11 @@ export const SENSITIVE_LOG_REDACT_PATHS: string[] = [
   "databaseUrl",
   "DATABASE_URL",
   "connectionString",
+  "storageKey",
+  "storagePath",
+  "filePath",
+  "tempPath",
+  "MEDIA_STORAGE_DIR",
   "*.authorization",
   "*.cookie",
   '*["set-cookie"]',
@@ -49,6 +56,10 @@ export const SENSITIVE_LOG_REDACT_PATHS: string[] = [
   "*.sessionId",
   "*.databaseUrl",
   "*.connectionString",
+  "*.storageKey",
+  "*.storagePath",
+  "*.filePath",
+  "*.tempPath",
 ];
 
 const SENSITIVE_QUERY_PARAM_PATTERN =
@@ -151,9 +162,12 @@ export function sanitizeErrorMessage(error: unknown): string {
 
 /**
  * Custom Pino error serializer that preserves diagnostic metadata while stripping
- * Drizzle SQL parameter arrays (`err.params`, `err.query`) and parameterized query strings.
+ * Drizzle SQL parameter arrays (`err.params`, `err.query`) and private storage paths.
  */
-export function sanitizeErrorForLogging(err: Error): Record<string, unknown> {
+export function sanitizeErrorForLogging(
+  err: Error,
+  redactedStorageRoot?: string
+): Record<string, unknown> {
   const serialized = pino.stdSerializers.err(err) as Record<string, unknown>;
   const maybeDrizzle = err as unknown as {
     query?: unknown;
@@ -170,6 +184,8 @@ export function sanitizeErrorForLogging(err: Error): Record<string, unknown> {
 
   delete serialized.params;
   delete serialized.query;
+  delete serialized.path;
+  delete serialized.dest;
 
   if (hasQueryDump) {
     const safeMsg = sanitizeErrorMessage(err);
@@ -189,6 +205,22 @@ export function sanitizeErrorForLogging(err: Error): Record<string, unknown> {
           : undefined;
     }
     delete serialized.cause;
+  }
+
+  if (redactedStorageRoot) {
+    const normalizedRoot = path.resolve(redactedStorageRoot);
+    const variants = Array.from(
+      new Set([normalizedRoot, normalizedRoot.replace(/\\/gu, "/"), redactedStorageRoot])
+    ).filter((v) => v.length > 0);
+    for (const field of ["message", "stack"] as const) {
+      if (typeof serialized[field] === "string") {
+        let value = serialized[field] as string;
+        for (const prefix of variants) {
+          value = value.split(prefix).join("[REDACTED_STORAGE_DIR]");
+        }
+        serialized[field] = value;
+      }
+    }
   }
 
   return serialized;
@@ -227,7 +259,9 @@ export function createLoggerOptions({ env, stream }: LoggerBuildOptions): Logger
           statusCode: reply.statusCode,
         };
       },
-      err: sanitizeErrorForLogging,
+      err(error) {
+        return sanitizeErrorForLogging(error, env.MEDIA_STORAGE_DIR);
+      },
     },
   };
 

@@ -39,7 +39,11 @@ describe("logger", () => {
         tokenHash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         jwtAccessSecret: "jwt-signing-secret-must-be-redacted",
         connectionString: "postgresql://user:db-secret-pass@127.0.0.1:5432/db",
-        nested: { apiKey: "api-key-123", secret: "top-secret", databaseUrl: "postgresql://u:nested-pass@127.0.0.1:5432/db" },
+        storageKey: "project-assets/123e4567-e89b-12d3-a456-426614174000.png",
+        storagePath: "/data/data/com.termux/files/home/private-media/secret.pdf",
+        filePath: "/private/media/file.pdf",
+        tempPath: "/private/media/tmp/part.part",
+        nested: { apiKey: "api-key-123", secret: "top-secret", databaseUrl: "postgresql://u:nested-pass@127.0.0.1:5432/db", storagePath: "/nested/private/media" },
         req: {
           headers: {
             authorization: "Bearer secret-bearer",
@@ -62,6 +66,11 @@ describe("logger", () => {
     expect(output).not.toContain("top-secret");
     expect(output).not.toContain("secret-bearer");
     expect(output).not.toContain("secret-cookie");
+    expect(output).not.toContain("com.termux/files/home/private-media");
+    expect(output).not.toContain("/private/media/file.pdf");
+    expect(output).not.toContain("/private/media/tmp/part.part");
+    expect(output).not.toContain("/nested/private/media");
+    expect(output).not.toContain("123e4567-e89b-12d3-a456-426614174000.png");
     expect(output).toContain("[REDACTED]");
 
     expect(
@@ -102,6 +111,22 @@ describe("logger", () => {
     expect(serializedErr.query).toBeUndefined();
     expect(serializedErr.pgCode).toBe("23505");
     expect(sanitizeErrorMessage(fakeDrizzleErr)).not.toContain(secretHash);
+
+    // Verify private media storage filesystem paths are scrubbed from serialized fs errors.
+    const privateStorageRoot = path.resolve(os.tmpdir(), "secret-private-media-root");
+    const fakeFsErr = Object.assign(
+      new Error(`ENOENT: no such file or directory, open '${path.join(privateStorageRoot, "primary-cv", "cv.pdf")}'`),
+      {
+        code: "ENOENT",
+        path: path.join(privateStorageRoot, "primary-cv", "cv.pdf"),
+        dest: path.join(privateStorageRoot, "tmp", "part.part"),
+      }
+    );
+    const serializedFsErr = sanitizeErrorForLogging(fakeFsErr, privateStorageRoot);
+    expect(serializedFsErr.path).toBeUndefined();
+    expect(serializedFsErr.dest).toBeUndefined();
+    expect(JSON.stringify(serializedFsErr)).not.toContain("secret-private-media-root");
+    expect(JSON.stringify(serializedFsErr)).toContain("[REDACTED_STORAGE_DIR]");
   });
 
   it("writes rotated local log files via pino-roll with ISO timestamps", async () => {

@@ -24,7 +24,7 @@ This file tracks verified software defects, regressions, and environment/integra
 
 *No open bugs are currently recorded.*
 
-*(All automated checks through Task 4 & Task 5 Phase A — `npx drizzle-kit check`, `npm run typecheck`, `npm run build`, `6/6` Vitest suites / `33/33` tests, link validation, and isolated `npm ci --omit=dev` production verification — are passing.)*
+*(All automated checks through Task 6 — `npx drizzle-kit check`, `npm run typecheck`, `npm run build`, `8/8` Vitest suites / `47/47` tests, link validation, and isolated `npm ci --omit=dev` production verification — are passing.)*
 
 ---
 

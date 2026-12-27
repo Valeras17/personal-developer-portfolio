@@ -6,8 +6,8 @@ A visually immersive, space-inspired personal Full Stack Developer Portfolio wit
 
 ## Current Status
 
-- **Phase:** Implementation — **Tasks 1–5 Complete** (Modular Monolith Core, PostgreSQL + Drizzle ORM Layer, Living Trackers & GitHub Integration, Independently Reviewed Owner Authentication & Security Hardening, Capability-First Workflow & Documentation Architecture).
-- **Next Planned Functional Task:** Task 6 — Local Private Media Storage, Validation, Streaming & Viewing Policy (see [TASKS.md](./docs/project-management/TASKS.md)).
+- **Phase:** Implementation — **Tasks 1–6 Complete** (Modular Monolith Core, PostgreSQL + Drizzle ORM Layer, Living Trackers & GitHub Integration, Independently Reviewed Owner Authentication & Security Hardening, Capability-First Workflow & Documentation Architecture, Local Private Media Storage, Validation, Streaming & Viewing Policy).
+- **Next Planned Functional Task:** Task 7 — Admin CMS Backend API, React 19 Structured UI & Contact Inbox (see [TASKS.md](./docs/project-management/TASKS.md)).
 - **Canonical Scope & Requirements:** See [PROJECT_SPEC.md](./PROJECT_SPEC.md) for all confirmed v1 requirements (`Q1–Q17`, `D1–D6`, `S1–S5`), audience priorities, hosting boundaries, and v1 success criteria.
 
 ---
@@ -16,10 +16,11 @@ A visually immersive, space-inspired personal Full Stack Developer Portfolio wit
 
 - **Runtime & Language:** Node.js `24` LTS (`>=24.7.0 <25.0.0`), ESM, TypeScript `6.0.3` (strict)
 - **Production Runtime `dependencies` (100% pure JS — `0` native `.node`/`.gyp` binaries and `0` vulnerabilities verified under `npm ci --omit=dev`):**
-  - `fastify@5.12.10`, `@fastify/middie@9.4.1`, `@fastify/static@11.0.0`, `@fastify/cookie@11.1.6`, `@fastify/helmet@13.2.1`
+  - `fastify@5.12.10`, `@fastify/middie@9.4.1`, `@fastify/static@11.0.0`, `@fastify/cookie@11.1.6`, `@fastify/helmet@13.2.1`, `@fastify/multipart@10.1.10`
+  - `file-type@22.4.0`, `range-parser@2.0.0`, `content-disposition@3.1.0` (private media signature validation, HTTP Range video streaming, RFC 6266 headers)
   - `jose@6.3.1` + Node.js `>= 24.7.0` built-in `node:crypto.argon2` (Argon2id password hashing & strict HS256 JWTs)
   - `drizzle-orm@0.45.4`, `pg@8.23.1` (typed PostgreSQL queries, `pg.Pool`, and pure-JS runtime migrator)
-  - `pino@10.4.0`, `pino-roll@4.0.0` (local rotating structured logging with secret, URL, and DB-error redaction)
+  - `pino@10.4.0`, `pino-roll@4.0.0` (local rotating structured logging with secret, URL, storage-path, and DB-error redaction)
   - `zod@4.6.7`, `react@19.3.1`, `react-dom@19.3.1`
 - **Build-Time & Dev-Only `devDependencies` (Windows dev/build PC only — never installed on Realme GT Neo 3):**
   - `astro@7.5.3`, `@astrojs/node@11.2.2` (`mode: "middleware"` + `passthroughImageService()`), `@astrojs/react@7.1.11`, `@astrojs/check@0.9.12`
@@ -97,9 +98,10 @@ src/
 │   ├── logging/logger.ts           # Pino + pino-roll local rotation + secret/URL/error redaction
 │   └── modules/
 │       ├── auth/                   # Argon2id, HS256 JWT, refresh families, CSRF, rate limiter, /api/auth/*
-│       └── health/                 # Operational readiness endpoint (GET /api/health)
+│       ├── health/                 # Operational readiness endpoint (GET /api/health)
+│       └── media/                  # Private local storage, EXIF strip, validation, Range streaming, /api/media/* & /api/admin/media/*
 └── web/                            # Astro 7 SSR public frontend + React 19 islands
-tests/                              # Vitest unit, SSR, auth, and PostgreSQL integration tests
+tests/                              # Vitest unit, SSR, auth, media, and PostgreSQL integration tests
 ```
 
 ---
@@ -115,7 +117,7 @@ tests/                              # Vitest unit, SSR, auth, and PostgreSQL int
 | [docs/project-management/FEATURES.md](./docs/project-management/FEATURES.md) | Living feature backlog separating confirmed v1 features (including SEO & future visitor activity/security logging), deferred v2+ items, and unapproved proposals. |
 | [docs/project-management/BUGS.md](./docs/project-management/BUGS.md) | Living defect tracker recording verified bugs, root causes, fixes, and verification results. |
 | [docs/database/MIGRATIONS.md](./docs/database/MIGRATIONS.md) | Canonical PostgreSQL + Drizzle ORM migration guide (generation, review, dev/prod execution, inspection, local backup/recovery, and schema evolution). |
-| [docs/security/AUTH_AND_SECURITY.md](./docs/security/AUTH_AND_SECURITY.md) | Canonical authentication & security reference (role model, single-`OWNER` invariant, Argon2id, HS256 JWT, refresh-token rotation/reuse detection, CSRF, rate limiting, `--bootstrap-owner`). |
+| [docs/security/AUTH_AND_SECURITY.md](./docs/security/AUTH_AND_SECURITY.md) | Canonical authentication, security & private media reference (role model, single-`OWNER` invariant, Argon2id, HS256 JWT, refresh-token rotation/reuse detection, CSRF, rate limiting, `--bootstrap-owner`, private media validation & viewing policy). |
 | [docs/operations/HANDOFF.md](./docs/operations/HANDOFF.md) | Condensed cross-session operational reference (local Windows Dev DB setup, Realme GT Neo 3 production boundaries, session recovery checklist). |
 | [ADR 0001: Primary Smartphone Server](./docs/adr/0001-realme-gt-neo-3-termux-primary-server.md) | ADR for hosting v1 autonomously on dedicated non-root Realme GT Neo 3 (Termux + Cloudflare Tunnel) with Linux portability. |
 | [ADR 0002: View-Only Media & Browser PDF](./docs/adr/0002-view-only-media-and-native-browser-pdf.md) | ADR for view-only media, standard browser PDF viewing, no server-side conversion, and server-enforced `allowDownload`. |

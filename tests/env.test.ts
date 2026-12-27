@@ -24,6 +24,12 @@ describe("parseEnv", () => {
     expect(env.LOG_FREQUENCY).toBe("daily");
     expect(env.LOG_TO_FILE).toBe(true);
     expect(env.LOG_TO_STDOUT).toBe(true);
+    expect(env.MEDIA_STORAGE_DIR).toBe("./storage/media");
+    expect(env.MEDIA_MAX_IMAGE_BYTES).toBe(10 * 1024 * 1024);
+    expect(env.MEDIA_MAX_VIDEO_BYTES).toBe(25 * 1024 * 1024);
+    expect(env.MEDIA_MAX_PDF_BYTES).toBe(15 * 1024 * 1024);
+    expect(env.MEDIA_MAX_TOTAL_BYTES).toBe(500 * 1024 * 1024);
+    expect(env.MEDIA_MAX_CONCURRENT_UPLOADS).toBe(3);
   });
 
   it("requires DATABASE_URL and strong JWT_ACCESS_SECRET in development and production modes", () => {
@@ -109,5 +115,11 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ NODE_ENV: "test", TRUST_PROXY: "true" })).toThrow(/TRUST_PROXY/);
     expect(() => parseEnv({ NODE_ENV: "test", TRUST_PROXY: "1" })).toThrow(/TRUST_PROXY/);
     expect(() => parseEnv({ NODE_ENV: "test", TRUST_PROXY: "maybe" })).toThrow(/TRUST_PROXY/);
+    expect(() =>
+      parseEnv({ NODE_ENV: "test", MEDIA_MAX_VIDEO_BYTES: String(200 * 1024 * 1024) })
+    ).toThrow(/MEDIA_MAX_VIDEO_BYTES/);
+    expect(() => parseEnv({ NODE_ENV: "test", MEDIA_MAX_CONCURRENT_UPLOADS: "0" })).toThrow(
+      /MEDIA_MAX_CONCURRENT_UPLOADS/
+    );
   });
 });
