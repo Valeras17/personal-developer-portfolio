@@ -103,19 +103,21 @@ src/
 
 ---
 
-## 5. Local Media Storage & Streaming Boundaries
+## 5. Local Media Storage & Streaming Boundaries (Implemented & Verified in T4.5)
 
-- Files are stored outside the repository under `MEDIA_STORAGE_DIR` (e.g., `~/portfolio/data/media` on phone, `./.local-data/media` gitignored in dev).
-- **Upload pipeline:**
-  1. Authenticated Owner + valid CSRF token required.
-  2. `multer` streams/buffers within strict configurable size limits (Image <= 10 MB, Document/CV <= 20 MB, Demo Video <= 50 MB).
-  3. Server inspects magic bytes (binary signature) to verify actual MIME type against allowlist (`image/jpeg`, `image/png`, `image/webp`, `video/mp4`, `video/webm`, `application/pdf`).
-  4. Stored under generated UUID filename with sanitized extension; normalized path verified with `path.resolve` prefix check to eliminate path traversal.
-  5. Metadata saved in PostgreSQL `media_assets`; orphan file cleaned up on DB failure.
-- **Delivery pipeline (`/media/:id`):**
-  - Looks up metadata in PostgreSQL; unpublished project media is blocked for unauthenticated visitors.
-  - Sets `X-Content-Type-Options: nosniff` and safe `Content-Disposition` (`inline` for images/videos/PDF preview, optional `?download=1` attachment for CV/documents).
-  - Supports RFC 7233 HTTP `Range` requests (`Accept-Ranges: bytes`, `206 Partial Content`, `Content-Range`) for reliable browser video seeking through Nginx (`proxy_buffering off`) and Cloudflare Tunnel.
+- Binary files are stored exclusively on the local filesystem under `MEDIA_STORAGE_DIR` (`~/portfolio/data/media` on phone, `./.local-data/media` gitignored in dev), partitioned into `.tmp/`, `image/`, `video/`, `document/`, and `cv/` subdirectories.
+- **Upload pipeline (`POST /api/admin/media/upload`, `POST /api/admin/media/cv`):**
+  1. `requireOwnerAuth` and `requireCsrf` execute **before** multipart parsing so unauthenticated or CSRF-invalid requests never write to disk.
+  2. `multer` v2 (`diskStorage`) streams incoming uploads directly into `MEDIA_STORAGE_DIR/.tmp` using random filenames (no full-file RAM buffering for videos) with busboy size caps (`MAX_IMAGE_SIZE_MB=10`, `MAX_DOCUMENT_SIZE_MB=20`, `MAX_VIDEO_SIZE_MB=50`).
+  3. Server reads the first 64 bytes (`magic-bytes.ts`) to verify actual binary signatures (`image/jpeg`, `image/png`, `image/webp`, `video/mp4`, `video/webm`, `application/pdf` — SVG and executables are rejected) and checks declared MIME, file extension, requested kind, filename traversal safety, and per-category byte limits.
+  4. `LocalMediaStorageService` (`storage.service.ts`) generates strict server-side storage keys (`<kind>/<uuid>.<ext>`) and promotes temp files exclusively (`fs.link` with `wx` stream-copy fallback) so existing files can never be overwritten. Temp files are always unlinked on success or failure.
+  5. Metadata is saved in PostgreSQL `media_assets` (CV uploads atomically assign `site_profile.active_cv_media_id` inside a transaction while preserving prior CV assets). If DB persistence fails, the newly stored file is deleted automatically.
+  6. Active CV (`site_profile.active_cv_media_id`) and OG image (`site_profile.og_image_media_id`) assets are protected against accidental deletion (`409 MEDIA_IN_USE`).
+- **Delivery pipeline (`GET` / `HEAD /media/:id`):**
+  - Resolves metadata by UUID and permits unauthenticated access strictly for published project media, active CV, and active OG image; draft project media and unassigned assets return `404` for visitors (authenticated Owner may preview with `Cache-Control: private, no-store`).
+  - Validates storage key format, rejects symlinks (`lstat`), and confirms `fs.realpath` containment inside `MEDIA_STORAGE_DIR`.
+  - Sets `X-Content-Type-Options: nosniff`, `ETag`, `Last-Modified`, and safe `Content-Disposition` (`inline`, or `attachment` with `?download=1`).
+  - **Video HTTP Range (`http-range.ts`):** Video assets advertise `Accept-Ranges: bytes` and support single byte ranges (`206 Partial Content`, `Content-Range`, `Content-Length`, open-ended, suffix, `416 Range Not Satisfiable` with `Content-Range: bytes */<size>`, and RFC 9110 `If-Range` ETag/date matching) via streaming `fs.createReadStream` with `res.on("close")` stream destruction on client disconnect. Multiple comma-separated ranges (`multipart/byteranges`) are intentionally unsupported in MVP (`416`). Non-video assets return `Accept-Ranges: none` and always stream full `200 OK` responses.
 
 ---
 

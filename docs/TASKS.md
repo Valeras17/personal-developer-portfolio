@@ -1,7 +1,7 @@
 # Development Execution Plan — Personal Developer Portfolio
 
 **Project Status:** `IN PROGRESS — PHASE 4 (CORE BACKEND & DATABASE)`  
-**Active Task:** `T4.5 — Implement local media storage (magic-byte validation, safe filenames, upload/delete/order, CV upload) and /media/:id delivery with HTTP Range support + tests`
+**Active Task:** `T4.6 — Implement public contact submission and admin inbox CRUD API with rate limiting and integration tests`
 
 > Legend: `- [x] ~~Completed task~~` · `- [ ]` Pending task · Only one task is marked `[IN PROGRESS]` at a time.
 
@@ -38,8 +38,8 @@
 - [x] ~~T4.2 — Implement Owner bootstrap CLI script, Argon2id password service, TOTP 2FA (`otplib`), and hashed single-use recovery codes with unit tests~~ _(Verified 2026-12-30: `PasswordService`, `SecretCipherService` AES-256-GCM, `TotpService` `otplib` v13, `RecoveryCodesService` atomic consumption, `bootstrapOwner` + CLI; 32/32 tests including live Docker PG 18 concurrency & rollback tests, format/lint/typecheck/build OK)_
 - [x] ~~T4.3 — Implement PostgreSQL session auth, CSRF protection, rate limiting, and `/api/auth/*` endpoints with Supertest integration tests~~ _(Verified 2026-12-30: `SessionService`, `CsrfService`, `PreAuthTokenService`, `AuthService`, auth/CSRF/rate-limit middleware, `/api/auth/{login,verify-2fa,me,csrf,logout}`; 44/44 tests including live Docker PG 18 & Supertest auth/CSRF/concurrency/rate-limit suites, format/lint/typecheck/build OK)_
 - [x] ~~T4.4 — Implement public & admin `content` (profile, about, skills, SEO settings) and `projects` CRUD API modules with Zod validation and integration tests~~ _(Verified 2026-12-30: `packages/shared` content/projects Zod schemas, `content` & `projects` API modules with draft isolation, batch media metadata projection without N+1, singleton profile upsert, Owner auth+CSRF; 50/50 tests including live Docker PG 18 Supertest suites, format/lint/typecheck/build OK)_
-- [ ] **[IN PROGRESS]** T4.5 — Implement local `media` storage (magic-byte validation, safe filenames, upload/delete/order, CV upload) and `/media/:id` delivery with HTTP `Range` support + tests
-- [ ] T4.6 — Implement public `contact` submission and admin inbox CRUD API with rate limiting and integration tests
+- [x] ~~T4.5 — Implement local `media` storage (magic-byte validation, safe filenames, upload/delete/order, CV upload) and `/media/:id` delivery with HTTP `Range` support + tests~~ _(Verified 2026-12-30: `LocalMediaStorageService`, 64-byte magic-byte validation, `multer` disk streaming, `/api/admin/media/{upload,cv,:id}`, active-CV deletion guard, `GET`/`HEAD /media/:id` with video HTTP `Range`/`If-Range`/`206`/`416` & disconnect cleanup; 58/58 tests including live Docker PG 18 integration tests, format/lint/typecheck/build OK)_
+- [ ] **[IN PROGRESS]** T4.6 — Implement public `contact` submission and admin inbox CRUD API with rate limiting and integration tests
 - [ ] T4.7 — Implement isolated MongoDB Atlas `cloud-demo` module (status + CRUD + graceful unavailable fallback) with unit/integration tests
 
 ## Phase 5 — Frontend & Public Experience

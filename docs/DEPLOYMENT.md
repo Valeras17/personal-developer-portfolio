@@ -167,7 +167,24 @@ On success, the CLI prints the following **exactly once**:
 
 ---
 
-## 8. Known Android 14 Limitation — Phantom Process Killer
+## 8. Local Media Storage, Limits & Operations
+
+- **Storage root (`MEDIA_STORAGE_DIR`):**
+  - Development (Windows): `./.local-data/media` (gitignored).
+  - Production (Termux on Realme GT Neo 3): `~/portfolio/data/media` (owned by Termux UID `u0_a388`, created automatically with `.tmp/`, `image/`, `video/`, `document/`, `cv/` subdirectories without overwriting existing files).
+- **Supported file types & configurable limits (`.env`):**
+  - Images (`image/jpeg`, `image/png`, `image/webp`): `MAX_IMAGE_SIZE_MB=10` (SVG is rejected).
+  - Documents & CV (`application/pdf`): `MAX_DOCUMENT_SIZE_MB=20`.
+  - Short demo videos (`video/mp4`, `video/webm`): `MAX_VIDEO_SIZE_MB=50` (keep `client_max_body_size 64M` in Termux Nginx `portfolio.conf` above the video cap to cover multipart framing overhead).
+- **Temporary upload handling:** `multer` streams incoming multipart bodies to `MEDIA_STORAGE_DIR/.tmp` and unlinks temporary files on completion or error. Placing `.tmp` inside `MEDIA_STORAGE_DIR` keeps temporary and final files on the same filesystem so `fs.link` promotion is atomic and exclusive (with `wx` stream-copy fallback if cross-device).
+- **Delivery & HTTP Range:** Nginx proxies `/media/` to Express `127.0.0.1:4000` with `Range`, `If-Range`, and `proxy_buffering off`. Single byte ranges (`206` / `416`) are enabled for videos; non-video assets stream full `200 OK` responses (`Accept-Ranges: none`).
+- **Platform notes (Windows vs Termux/Android):**
+  - Windows NTFS restricts symlink creation for unprivileged accounts, whereas Termux runs on Android Linux ext4/F2FS; `LocalMediaStorageService` explicitly uses `lstat` + `realpath` root checks on both platforms to block symlink escapes.
+  - Back up `~/portfolio/data/media` alongside PostgreSQL dumps (`pg_dump`) before any major phone maintenance or migration so filesystem binaries and `media_assets` metadata stay consistent.
+
+---
+
+## 9. Known Android 14 Limitation — Phantom Process Killer
 
 - **Verified Evidence:** `dumpsys activity settings` shows `max_phantom_processes=32`; `dumpsys activity processes` tracks Termux child processes as `PhantomProcessRecord`; historical `postgres.log` showed abrupt postmaster exits.
 - **OS Restriction:** Realme UI (Android 14) denies `adb shell settings put global settings_enable_monitor_phantom_procs false` without `WRITE_SECURE_SETTINGS`.

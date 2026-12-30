@@ -24,10 +24,18 @@ import {
 } from "./modules/content/index.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
 import {
+  createAdminMediaRouter,
+  createPublicMediaRouter,
+  LocalMediaStorageService,
+  MediaService,
+} from "./modules/media/index.js";
+import {
   createAdminProjectsRouter,
   createPublicProjectsRouter,
   ProjectsService,
 } from "./modules/projects/index.js";
+
+const BYTES_PER_MB = 1024 * 1024;
 
 export interface AppDependencies {
   db?: AppDatabase;
@@ -39,6 +47,8 @@ export interface AppDependencies {
   preAuthTokenService?: PreAuthTokenService;
   contentService?: ContentService;
   projectsService?: ProjectsService;
+  mediaStorage?: LocalMediaStorageService;
+  mediaService?: MediaService;
 }
 
 export function createApp(config: ApiConfig, deps: AppDependencies = {}): Express {
@@ -98,6 +108,17 @@ export function createApp(config: ApiConfig, deps: AppDependencies = {}): Expres
     const contentService =
       deps.contentService ?? new ContentService(deps.db, { publicSiteUrl: config.PUBLIC_SITE_URL });
     const projectsService = deps.projectsService ?? new ProjectsService(deps.db);
+    const mediaStorage =
+      deps.mediaStorage ?? new LocalMediaStorageService(config.MEDIA_STORAGE_DIR);
+    const mediaService =
+      deps.mediaService ??
+      new MediaService(deps.db, mediaStorage, {
+        sizeLimits: {
+          image: config.MAX_IMAGE_SIZE_MB * BYTES_PER_MB,
+          document: config.MAX_DOCUMENT_SIZE_MB * BYTES_PER_MB,
+          video: config.MAX_VIDEO_SIZE_MB * BYTES_PER_MB,
+        },
+      });
 
     app.use(
       "/api/auth",
@@ -109,11 +130,20 @@ export function createApp(config: ApiConfig, deps: AppDependencies = {}): Expres
       }),
     );
 
-    // Public read-only content & projects endpoints
+    // Public read-only content, projects, and media delivery endpoints
     app.use("/api", createPublicContentRouter(contentService));
     app.use("/api/projects", createPublicProjectsRouter(projectsService));
+    app.use(
+      "/media",
+      createPublicMediaRouter({
+        mediaService,
+        storage: mediaStorage,
+        sessionService,
+        sessionCookieName: config.SESSION_COOKIE_NAME,
+      }),
+    );
 
-    // Owner-only admin content & projects endpoints
+    // Owner-only admin content, projects, and media endpoints
     app.use(
       "/api/admin",
       createAdminContentRouter({
@@ -130,9 +160,21 @@ export function createApp(config: ApiConfig, deps: AppDependencies = {}): Expres
         requireCsrf,
       }),
     );
+    app.use(
+      "/api/admin/media",
+      createAdminMediaRouter({
+        mediaService,
+        storage: mediaStorage,
+        sessionService,
+        sessionCookieName: config.SESSION_COOKIE_NAME,
+        requireOwnerAuth,
+        requireCsrf,
+      }),
+    );
   }
 
   app.use("/api", notFoundHandler);
+  app.use("/media", notFoundHandler);
   app.use(errorHandler);
 
   return app;
