@@ -3,6 +3,8 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import type { ApiConfig } from "./config/env.js";
 import type { AppDatabase } from "./db/client.js";
+import { createRequireOwnerAuth } from "./middleware/auth.middleware.js";
+import { createRequireCsrf } from "./middleware/csrf.middleware.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import {
   AuthService,
@@ -15,7 +17,17 @@ import {
   SessionService,
   TotpService,
 } from "./modules/auth/index.js";
+import {
+  ContentService,
+  createAdminContentRouter,
+  createPublicContentRouter,
+} from "./modules/content/index.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
+import {
+  createAdminProjectsRouter,
+  createPublicProjectsRouter,
+  ProjectsService,
+} from "./modules/projects/index.js";
 
 export interface AppDependencies {
   db?: AppDatabase;
@@ -25,6 +37,8 @@ export interface AppDependencies {
   sessionService?: SessionService;
   csrfService?: CsrfService;
   preAuthTokenService?: PreAuthTokenService;
+  contentService?: ContentService;
+  projectsService?: ProjectsService;
 }
 
 export function createApp(config: ApiConfig, deps: AppDependencies = {}): Express {
@@ -78,6 +92,13 @@ export function createApp(config: ApiConfig, deps: AppDependencies = {}): Expres
       preAuthTokenService,
     });
 
+    const requireOwnerAuth = createRequireOwnerAuth(sessionService, config.SESSION_COOKIE_NAME);
+    const requireCsrf = createRequireCsrf(csrfService, config.allowedOrigins);
+
+    const contentService =
+      deps.contentService ?? new ContentService(deps.db, { publicSiteUrl: config.PUBLIC_SITE_URL });
+    const projectsService = deps.projectsService ?? new ProjectsService(deps.db);
+
     app.use(
       "/api/auth",
       createAuthRouter({
@@ -85,6 +106,28 @@ export function createApp(config: ApiConfig, deps: AppDependencies = {}): Expres
         authService,
         sessionService,
         csrfService,
+      }),
+    );
+
+    // Public read-only content & projects endpoints
+    app.use("/api", createPublicContentRouter(contentService));
+    app.use("/api/projects", createPublicProjectsRouter(projectsService));
+
+    // Owner-only admin content & projects endpoints
+    app.use(
+      "/api/admin",
+      createAdminContentRouter({
+        contentService,
+        requireOwnerAuth,
+        requireCsrf,
+      }),
+    );
+    app.use(
+      "/api/admin/projects",
+      createAdminProjectsRouter({
+        projectsService,
+        requireOwnerAuth,
+        requireCsrf,
       }),
     );
   }

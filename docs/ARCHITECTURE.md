@@ -57,8 +57,8 @@ src/
 ├── modules/
 │   ├── health/      # GET /api/health (liveness & DB/Atlas readiness summary)
 │   ├── auth/        # Owner login, TOTP 2FA, recovery codes, sessions, logout
-│   ├── content/     # Profile, About, Skills, Homepage & SEO site settings
-│   ├── projects/    # Public catalog/detail + Owner CRUD, publishing, ordering
+│   ├── content/     # Public & Owner profile, about, skills, SEO settings (T4.4)
+│   ├── projects/    # Public catalog/detail (published-only) + Owner CRUD & media linking (T4.4)
 │   ├── media/       # Secure uploads, magic-byte validation, metadata, Range streaming, CV
 │   ├── contact/     # Public contact form submission + Owner inbox management
 │   └── cloud-demo/  # Isolated MongoDB Atlas CRUD demonstration module

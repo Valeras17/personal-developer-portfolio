@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { contactSubmissionSchema, healthResponseSchema } from "./index.js";
+import {
+  contactSubmissionSchema,
+  createProjectSchema,
+  healthResponseSchema,
+  updateSeoSchema,
+} from "./index.js";
 
 describe("@portfolio/shared schemas", () => {
   it("validates a well-formed health response", () => {
@@ -34,5 +39,21 @@ describe("@portfolio/shared schemas", () => {
       message: "Hello, I reviewed your portfolio and would like to discuss a backend position.",
     });
     expect(parsed.name).toBe("Alex Engineer");
+  });
+
+  it("normalizes project slugs and rejects unsafe URLs or HTML in SEO fields", () => {
+    const project = createProjectSchema.parse({
+      slug: "  My-Project-1 ",
+      title: "My Project",
+      summary: "Production full-stack project summary.",
+      technologies: ["React", "React", "PostgreSQL"],
+    });
+    expect(project.slug).toBe("my-project-1");
+    expect(project.technologies).toEqual(["React", "PostgreSQL"]);
+
+    expect(
+      updateSeoSchema.safeParse({ socialLinks: { github: "javascript:alert(1)" } }).success,
+    ).toBe(false);
+    expect(updateSeoSchema.safeParse({ seoTitle: "<b>Unsafe</b>" }).success).toBe(false);
   });
 });
