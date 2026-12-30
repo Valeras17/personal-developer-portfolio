@@ -1,7 +1,7 @@
 # Development Execution Plan — Personal Developer Portfolio
 
 **Project Status:** `IN PROGRESS — PHASE 6 (ADMINISTRATION PANEL & MEDIA UI)`  
-**Active Task:** `T6.1 — Implement /admin/login (password -> TOTP / recovery code flow) and protected /admin workspace layout with CSRF-aware API client`
+**Active Task:** `T6.2 — Implement Profile, About, SEO metadata, Skills, and CV management views in /admin`
 
 > Legend: `- [x] ~~Completed task~~` · `- [ ]` Pending task · Only one task is marked `[IN PROGRESS]` at a time.
 
@@ -52,8 +52,8 @@
 
 ## Phase 6 — Administration Panel & Media UI
 
-- [ ] **[IN PROGRESS]** T6.1 — Implement `/admin/login` (password -> TOTP / recovery code flow) and protected `/admin` workspace layout with CSRF-aware API client
-- [ ] T6.2 — Implement Profile, About, SEO metadata, Skills, and CV management views in `/admin`
+- [x] ~~T6.1 — Implement `/admin/login` (password -> TOTP / recovery code flow) and protected `/admin` workspace layout with CSRF-aware API client~~ _(Verified 2026-12-30: reusable `AdminApiClient` with `credentials: "include"`, in-memory CSRF acquisition/caching/single-retry on `403 CSRF_INVALID`, safe JSON/non-JSON/network handling & `401` session-expiration hooks; server-side `getServerAdminSession`/`requireServerAdminSession` forwarding request cookies to `GET /api/auth/me` with fail-closed redirects; two-step `/admin/login` supporting `identifier`+`password` -> TOTP or recovery code -> `/api/auth/me` confirmation; protected `/admin/(workspace)` layout + responsive `AdminWorkspaceShell` + CSRF-protected logout; 132/132 active tests passing including 66 `@portfolio/web` tests (22 new T6.1 tests across 4 files) and 61 live Docker PG 18 `@portfolio/api` tests + 1 optional Atlas skipped; 12-check live standalone Next.js + Express + PG 18 auth/CSRF/redirect smoke passed; format/lint/typecheck/build OK; live browser check deferred due to host `LIM-002`)_
+- [ ] **[IN PROGRESS]** T6.2 — Implement Profile, About, SEO metadata, Skills, and CV management views in `/admin`
 - [ ] T6.3 — Implement Projects CRUD and Media Manager UI (image, short video, PDF uploads, alt text, reordering, preview, deletion)
 - [ ] T6.4 — Implement Contact Messages inbox UI and isolated MongoDB Atlas Cloud Demo CRUD UI
 

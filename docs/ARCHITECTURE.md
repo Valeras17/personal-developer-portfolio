@@ -76,7 +76,7 @@ src/
 
 ---
 
-## 3.1 Frontend Modular Structure (`apps/web/src/` — Completed in Phase 5, T5.1–T5.5)
+## 3.1 Frontend Modular Structure (`apps/web/src/` — Phase 5 & Phase 6 T6.1)
 
 ```text
 apps/web/src/
@@ -88,30 +88,50 @@ apps/web/src/
 │   ├── json-ld.ts           # XSS-safe JSON-LD serializer & Schema.org builders (WebSite, Person, ProfilePage, CollectionPage, Project, BreadcrumbList)
 │   ├── public-api.ts        # Server-only API client (cache: "no-store", React cache() dedupe, HEAD /media/:id, 5s timeout)
 │   ├── contact-client.ts    # Same-origin browser submission client for POST /api/contact (400/429/network handling)
-│   └── navigation.ts        # Public navigation registry (all 6 public routes active)
+│   ├── navigation.ts        # Public navigation registry (all 6 public routes active)
+│   ├── admin-api-client.ts  # Reusable same-origin browser AdminApiClient (credentials: "include", in-memory CSRF, 401 hooks, JSON/FormData)
+│   ├── admin-auth-server.ts # Server-side session verification forwarding request cookies to GET /api/auth/me (fail-closed)
+│   └── admin-navigation.ts  # Admin workspace navigation registry (Overview active; T6.2–T6.4 sections guarded as planned)
 ├── components/
 │   ├── layout/              # Reusable Container (forwards ARIA/HTML attrs), SiteHeader, SiteFooter, SiteShell
 │   ├── public/              # Server-rendered StateNotice (empty/unavailable), SocialLinksList, PageLoading
 │   ├── projects/            # ProjectsFilterGallery (technology filter) & ProjectImageGallery (keyboard lightbox)
 │   ├── contact/             # Accessible ContactForm reusing @portfolio/shared contactSubmissionSchema
-│   └── seo/                 # Typed JsonLdScript rendering escaped application/ld+json
+│   ├── seo/                 # Typed JsonLdScript rendering escaped application/ld+json
+│   └── admin/               # AdminAuthContext, AdminWorkspaceShell (header/sidebar/logout/401 guard), AdminLoginForm (2-step password -> TOTP/recovery)
 └── app/
-    ├── globals.css          # Base reset, typography, layout primitives, responsive & reduced-motion CSS
+    ├── globals.css          # Base reset, typography, layout primitives, admin shell styles, responsive & reduced-motion CSS
     ├── layout.tsx           # RootLayout: next/font/google (Space Grotesk + IBM Plex Sans), default OG/Twitter/robots, SkipLink
     ├── sitemap.ts           # Dynamic /sitemap.xml (static routes, deliverable /cv, validated published projects, API-down fallback)
     ├── robots.ts            # Dynamic /robots.txt (Allow / & /media/; Disallow /admin & /api; absolute Sitemap URL)
-    └── (public)/
-        ├── layout.tsx       # Public route group wrapping public routes in SiteShell with live profile title
-        ├── error.tsx        # Safe error boundary without leaking raw errors or stack traces
-        ├── page.tsx         # SSR Home (/) — /api/profile, /api/projects?featured=true, /api/skills + WebSite/Person JSON-LD
-        ├── about/           # SSR About (/about) + ProfilePage JSON-LD + route-scoped loading.tsx
-        ├── skills/          # SSR Skills (/skills) + route-scoped loading.tsx
-        ├── projects/        # SSR Projects Gallery (/projects + CollectionPage JSON-LD) & Detail (/projects/[slug] + Project JSON-LD + not-found.tsx)
-        ├── contact/         # SSR Contact (/contact) + validated ContactForm & route-scoped loading.tsx
-        └── cv/              # SSR Resume/CV (/cv) backed by /api/profile + /media/:id?download=1 (noindex when absent)
+    ├── (public)/
+    │   ├── layout.tsx       # Public route group wrapping public routes in SiteShell with live profile title
+    │   ├── error.tsx        # Safe error boundary without leaking raw errors or stack traces
+    │   ├── page.tsx         # SSR Home (/) — /api/profile, /api/projects?featured=true, /api/skills + WebSite/Person JSON-LD
+    │   ├── about/           # SSR About (/about) + ProfilePage JSON-LD + route-scoped loading.tsx
+    │   ├── skills/          # SSR Skills (/skills) + route-scoped loading.tsx
+    │   ├── projects/        # SSR Projects Gallery (/projects + CollectionPage JSON-LD) & Detail (/projects/[slug] + Project JSON-LD + not-found.tsx)
+    │   ├── contact/         # SSR Contact (/contact) + validated ContactForm & route-scoped loading.tsx
+    │   └── cv/              # SSR Resume/CV (/cv) backed by /api/profile + /media/:id?download=1 (noindex when absent)
+    └── admin/
+        ├── layout.tsx       # Shared noindex/nofollow metadata for all /admin/* routes
+        ├── login/page.tsx   # SSR /admin/login (redirects authenticated sessions to /admin; renders 2-step AdminLoginForm)
+        └── (workspace)/
+            ├── layout.tsx   # Protected workspace layout: requireServerAdminSession() -> AdminWorkspaceShell
+            ├── page.tsx     # Protected /admin Workspace Overview foundation (re-verifies session at page level)
+            └── error.tsx    # Safe admin error boundary without leaking internals
 ```
 
-Using the `(public)` App Router route group keeps the public header/footer cleanly separated from the upcoming `/admin` sidebar workspace (Phase 6), while sharing fonts, tokens, and skip navigation through `RootLayout`. All dynamic public routes, `sitemap.ts`, and `robots.ts` use `export const dynamic = "force-dynamic"` with `cache: "no-store"` over loopback `INTERNAL_API_URL`, evaluating `PUBLIC_SITE_URL` at request time (never trusting incoming `Host` headers) so canonicals, Open Graph URLs, JSON-LD `@id`/URLs, `/sitemap.xml`, and `/robots.txt` stay accurate across dynamic Quick Tunnel hostnames and custom domains alike. Browser contact submissions post directly to same-origin `POST /api/contact`, preserving genuine browser `Origin` headers and client IP rate limiting. Loading boundaries (`loading.tsx`) are scoped to non-404 segments (`/about`, `/skills`, `/contact`, `/cv`) rather than wrapping `/projects/[slug]`, ensuring unknown or unpublished project slugs return a genuine HTTP `404` status alongside the segment `not-found.tsx` UI.
+Using the `(public)` App Router route group keeps the public header/footer cleanly separated from the `/admin` workspace, while `/admin/(workspace)` separates the protected sidebar shell from `/admin/login`. All dynamic public routes, admin routes, `sitemap.ts`, and `robots.ts` use `export const dynamic = "force-dynamic"` with `cache: "no-store"` over loopback `INTERNAL_API_URL`, evaluating `PUBLIC_SITE_URL` at request time (never trusting incoming `Host` headers) so canonicals, Open Graph URLs, JSON-LD `@id`/URLs, `/sitemap.xml`, and `/robots.txt` stay accurate across dynamic Quick Tunnel hostnames and custom domains alike. Browser contact submissions and administrative requests target same-origin `/api/*` paths directly with `credentials: "include"`, preserving genuine browser `Origin` headers, HttpOnly cookies, and client IP rate limiting. Loading boundaries (`loading.tsx`) are scoped to non-404 public segments (`/about`, `/skills`, `/contact`, `/cv`) rather than wrapping `/projects/[slug]`, ensuring unknown or unpublished project slugs return a genuine HTTP `404` status alongside the segment `not-found.tsx` UI.
+
+### 3.2 Administrative Session Protection & CSRF Strategy (Implemented & Verified in T6.1)
+
+- **Authoritative Backend Boundary:** Express (`requireOwnerAuth`, `requireCsrf`, `originGuard`, and PostgreSQL `sessions`) remains the sole security authority. The frontend never stores session tokens or secrets in `localStorage`/`sessionStorage` and never reads `HttpOnly` cookies from JavaScript.
+- **Server-Side Route Protection (`admin-auth-server.ts`):** Both `/admin/(workspace)/layout.tsx` and `/admin/(workspace)/page.tsx` execute `requireServerAdminSession()`, forwarding incoming request cookies (`await cookies()`) to `GET ${INTERNAL_API_URL}/api/auth/me` with `cache: "no-store"`. Unauthenticated, pre-auth-only, revoked, expired, or unverifiable requests receive an immediate server redirect (`307`) to `/admin/login` before any protected workspace HTML is rendered. Conversely, `/admin/login` checks `getCachedServerAdminSession()` and redirects already-authenticated owners directly to `/admin`.
+- **Client-Side Auth State & 401 Recovery (`AdminAuthContext.tsx` / `AdminWorkspaceShell.tsx`):** Hydrates from the server-verified session (or validates `GET /api/auth/me` in a non-flashing loading state if mounted client-side), subscribes to `AdminApiClient` `401` events to clear state and redirect once to `/admin/login?reason=session_expired` without redirect loops, and only clears auth state on logout after `POST /api/auth/logout` succeeds (reporting errors visibly if logout fails).
+- **Two-Step Login & CSRF Contract (`AdminLoginForm.tsx` / `admin-api-client.ts`):**
+  - `POST /api/auth/login` (`{ identifier, password }`) and `POST /api/auth/verify-2fa` (`{ totpCode }` or `{ recoveryCode }`) run with `credentials: "include"` and no `X-CSRF-Token` (matching backend `originGuard` + short-lived `portfolio_preauth` cookie). Password acceptance alone transitions to step 2 without authenticating; after 2FA succeeds, the client explicitly confirms `GET /api/auth/me` before navigating to `/admin`.
+  - Authenticated mutations (`POST /api/auth/logout` and `/api/admin/*` JSON or `FormData` writes) acquire a session-bound token via `GET /api/auth/csrf`, hold it strictly in memory, attach `X-CSRF-Token`, refresh and retry once on `403 CSRF_INVALID` (never retrying `403 ORIGIN_NOT_ALLOWED`), and clear the cached token on logout or `401`.
 
 ---
 
