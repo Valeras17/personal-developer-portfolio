@@ -46,16 +46,14 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     label: "Projects",
     href: "/admin/projects",
     description: "Draft and published portfolio projects.",
-    implemented: false,
-    plannedTask: "T6.3",
+    implemented: true,
   },
   {
     id: "media",
     label: "Media",
     href: "/admin/media",
     description: "Local images, short demonstration videos, and PDF documents.",
-    implemented: false,
-    plannedTask: "T6.3",
+    implemented: true,
   },
   {
     id: "messages",

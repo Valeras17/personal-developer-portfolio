@@ -279,7 +279,9 @@ export function AdminDashboardView() {
                         ? "No projects created yet."
                         : `${snapshot.projects.drafts} draft · ${snapshot.projects.featured} featured (${snapshot.projects.total} total).`}
                     </p>
-                    <span className="admin-metric-card__note">Project editor planned</span>
+                    <Link href="/admin/projects" className="inline-action-link">
+                      Manage projects
+                    </Link>
                   </>
                 ) : (
                   <p className="admin-metric-card__meta">Unavailable right now.</p>

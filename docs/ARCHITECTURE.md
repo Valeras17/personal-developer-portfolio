@@ -76,7 +76,7 @@ src/
 
 ---
 
-## 3.1 Frontend Modular Structure (`apps/web/src/` — Phase 5 & Phase 6 T6.1–T6.2)
+## 3.1 Frontend Modular Structure (`apps/web/src/` — Phase 5 & Phase 6 T6.1–T6.3)
 
 ```text
 apps/web/src/
@@ -90,16 +90,16 @@ apps/web/src/
 │   ├── contact-client.ts    # Same-origin browser submission client for POST /api/contact (400/429/network handling)
 │   ├── navigation.ts        # Public navigation registry (all 6 public routes active)
 │   ├── admin-api-client.ts  # Reusable same-origin browser AdminApiClient (credentials: "include", in-memory CSRF, 401 hooks, JSON/FormData)
-│   ├── admin-content-api.ts # Typed AdminApiClient wrappers & validators for dashboard, profile, SEO, skills, and CV endpoints
+│   ├── admin-content-api.ts # Typed AdminApiClient wrappers & validators for dashboard, profile, SEO, skills, CV, projects & media
 │   ├── admin-auth-server.ts # Server-side session verification forwarding request cookies to GET /api/auth/me (fail-closed)
-│   └── admin-navigation.ts  # Admin workspace navigation registry (Overview, Profile & SEO, Skills, CV active; T6.3–T6.4 guarded)
+│   └── admin-navigation.ts  # Admin workspace navigation registry (Overview, Profile & SEO, Skills, CV, Projects, Media active; T6.4 guarded)
 ├── components/
 │   ├── layout/              # Reusable Container (forwards ARIA/HTML attrs), SiteHeader, SiteFooter, SiteShell
 │   ├── public/              # Server-rendered StateNotice (empty/unavailable), SocialLinksList, PageLoading
 │   ├── projects/            # ProjectsFilterGallery (technology filter) & ProjectImageGallery (keyboard lightbox)
 │   ├── contact/             # Accessible ContactForm reusing @portfolio/shared contactSubmissionSchema
 │   ├── seo/                 # Typed JsonLdScript rendering escaped application/ld+json
-│   └── admin/               # AdminAuthContext, AdminWorkspaceShell, AdminLoginForm, AdminDashboardView, AdminProfileSeoView, AdminSkillsView, AdminCvView
+│   └── admin/               # AdminAuthContext, AdminWorkspaceShell, AdminLoginForm, AdminDashboardView, AdminProfileSeoView, AdminSkillsView, AdminCvView, AdminProjectsView, AdminMediaView
 └── app/
     ├── globals.css          # Base reset, typography, layout primitives, admin shell & form styles, responsive & reduced-motion CSS
     ├── layout.tsx           # RootLayout: next/font/google (Space Grotesk + IBM Plex Sans), default OG/Twitter/robots, SkipLink
@@ -123,6 +123,8 @@ apps/web/src/
             ├── profile/     # Protected /admin/profile (Profile, About & Default SEO management)
             ├── skills/      # Protected /admin/skills (Categorized Skills CRUD & reorder)
             ├── cv/          # Protected /admin/cv (PDF CV upload, active assignment & archived deletion)
+            ├── projects/    # Protected /admin/projects (Projects CRUD & per-project media upload/reorder/alt-text)
+            ├── media/       # Protected /admin/media (Media Manager library for images, videos, PDFs)
             └── error.tsx    # Safe admin error boundary without leaking internals
 ```
 
@@ -141,6 +143,9 @@ Using the `(public)` App Router route group keeps the public header/footer clean
   - `/admin/profile` (`AdminProfileSeoView`) edits Profile & About via `PUT /api/admin/profile` (`upsertProfileSchema`, preserving existing SEO/CV columns) and Default SEO via `PATCH /api/admin/seo` (`updateSeoSchema`), displaying server-controlled `canonicalBaseUrl` (`PUBLIC_SITE_URL`) strictly read-only and restricting Open Graph image selection to real image assets from `GET /api/admin/media?kind=image`.
   - `/admin/skills` (`AdminSkillsView`) manages categorized skills via `GET`/`POST /api/admin/skills`, `PATCH`/`DELETE /api/admin/skills/:id`, and `PUT /api/admin/skills/reorder`.
   - `/admin/cv` (`AdminCvView`) uploads PDF resumes via `POST /api/admin/media/cv` (`FormData` + CSRF), manages active assignment via `PATCH /api/admin/profile`, and deletes unassigned CV archives via `DELETE /api/admin/media/:id`. Because public pages render dynamically with `cache: "no-store"`, saved updates appear immediately on `/`, `/about`, `/skills`, and `/cv`.
+- **Admin Projects CRUD & Media Manager UI (`T6.3`):**
+  - `/admin/projects` (`AdminProjectsView`) manages full project lifecycle via `GET`/`POST /api/admin/projects`, `PATCH`/`DELETE /api/admin/projects/:id`, and atomic project media association/ordering via `PUT /api/admin/projects/:id/media` alongside inline direct uploads (`POST /api/admin/media/upload`) and alt-text/caption edits (`PATCH /api/admin/media/:id`). Draft projects remain strictly `404` for unauthenticated visitors while Owner previews work via authenticated `/media/:id`.
+  - `/admin/media` (`AdminMediaView`) manages local images (JPG/PNG/WebP), short videos (MP4/WebM with native `<video controls preload="metadata">` HTTP `Range` preview), and PDF documents via `GET /api/admin/media`, `POST /api/admin/media/upload`, `PATCH /api/admin/media/:id`, and `DELETE /api/admin/media/:id` (protecting active CV and OG image assets from deletion per server `409 MEDIA_IN_USE`).
 
 ---
 

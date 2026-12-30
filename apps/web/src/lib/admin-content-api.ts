@@ -2,14 +2,20 @@ import type {
   AdminMediaAssetDto,
   AdminProfileDto,
   AdminProjectDto,
+  AssociateProjectMediaInput,
+  CreateProjectInput,
   CreateSkillInput,
   MediaKind,
   PatchProfileInput,
+  ProjectStatus,
   ReorderSkillsInput,
   SkillDto,
   SocialLinksInput,
+  UpdateMediaMetadataInput,
+  UpdateProjectInput,
   UpdateSeoInput,
   UpdateSkillInput,
+  UploadMediaFieldsInput,
   UpsertProfileInput,
 } from "@portfolio/shared";
 import type { AdminApiClient, AdminApiErrorInfo, AdminApiResult } from "./admin-api-client";
@@ -73,6 +79,10 @@ export interface AdminMediaMutationResponse {
 
 export interface AdminProjectsListResponse {
   projects: AdminProjectDto[];
+}
+
+export interface AdminProjectMutationResponse {
+  project: AdminProjectDto;
 }
 
 export interface AdminContactSummaryResponse {
@@ -148,6 +158,10 @@ function isAdminMediaMutationResponse(payload: unknown): payload is AdminMediaMu
 
 function isAdminProjectsListResponse(payload: unknown): payload is AdminProjectsListResponse {
   return isObject(payload) && Array.isArray(payload.projects);
+}
+
+function isAdminProjectMutationResponse(payload: unknown): payload is AdminProjectMutationResponse {
+  return isObject(payload) && isObject(payload.project) && typeof payload.project.id === "string";
 }
 
 function isAdminContactSummaryResponse(payload: unknown): payload is AdminContactSummaryResponse {
@@ -251,12 +265,52 @@ export function deleteAdminSkill(
 
 export function fetchAdminMediaList(
   client: AdminApiClient,
-  query?: { kind?: MediaKind },
+  query?: { kind?: MediaKind; projectId?: string },
 ): Promise<AdminApiResult<AdminMediaListResponse>> {
-  const qs = query?.kind ? `?kind=${encodeURIComponent(query.kind)}` : "";
+  const params = new URLSearchParams();
+  if (query?.kind) params.set("kind", query.kind);
+  if (query?.projectId) params.set("projectId", query.projectId);
+  const qs = params.toString() ? `?${params.toString()}` : "";
   return client.get<AdminMediaListResponse>(`/api/admin/media${qs}`, {
     validate: isAdminMediaListResponse,
   });
+}
+
+export function uploadAdminMedia(
+  client: AdminApiClient,
+  file: File,
+  fields: UploadMediaFieldsInput = {},
+): Promise<AdminApiResult<AdminMediaMutationResponse>> {
+  const formData = new FormData();
+  formData.append("file", file);
+  if (fields.kind) formData.append("kind", fields.kind);
+  if (fields.projectId) formData.append("projectId", fields.projectId);
+  if (fields.altText !== undefined && fields.altText.trim().length > 0) {
+    formData.append("altText", fields.altText.trim());
+  }
+  if (fields.caption !== undefined && fields.caption.trim().length > 0) {
+    formData.append("caption", fields.caption.trim());
+  }
+  if (fields.sortOrder !== undefined) {
+    formData.append("sortOrder", String(fields.sortOrder));
+  }
+  return client.post<AdminMediaMutationResponse>("/api/admin/media/upload", formData, {
+    validate: isAdminMediaMutationResponse,
+  });
+}
+
+export function updateAdminMediaMetadata(
+  client: AdminApiClient,
+  id: string,
+  input: UpdateMediaMetadataInput,
+): Promise<AdminApiResult<AdminMediaMutationResponse>> {
+  return client.patch<AdminMediaMutationResponse>(
+    `/api/admin/media/${encodeURIComponent(id)}`,
+    input,
+    {
+      validate: isAdminMediaMutationResponse,
+    },
+  );
 }
 
 export function uploadAdminCv(
@@ -281,9 +335,57 @@ export function deleteAdminMedia(
 
 export function fetchAdminProjectsSummary(
   client: AdminApiClient,
+  query?: { status?: ProjectStatus },
 ): Promise<AdminApiResult<AdminProjectsListResponse>> {
-  return client.get<AdminProjectsListResponse>("/api/admin/projects", {
+  const qs = query?.status ? `?status=${encodeURIComponent(query.status)}` : "";
+  return client.get<AdminProjectsListResponse>(`/api/admin/projects${qs}`, {
     validate: isAdminProjectsListResponse,
+  });
+}
+
+export function createAdminProject(
+  client: AdminApiClient,
+  input: CreateProjectInput,
+): Promise<AdminApiResult<AdminProjectMutationResponse>> {
+  return client.post<AdminProjectMutationResponse>("/api/admin/projects", input, {
+    validate: isAdminProjectMutationResponse,
+  });
+}
+
+export function updateAdminProject(
+  client: AdminApiClient,
+  id: string,
+  input: UpdateProjectInput,
+): Promise<AdminApiResult<AdminProjectMutationResponse>> {
+  return client.patch<AdminProjectMutationResponse>(
+    `/api/admin/projects/${encodeURIComponent(id)}`,
+    input,
+    {
+      validate: isAdminProjectMutationResponse,
+    },
+  );
+}
+
+export function associateAdminProjectMedia(
+  client: AdminApiClient,
+  id: string,
+  input: AssociateProjectMediaInput,
+): Promise<AdminApiResult<AdminProjectMutationResponse>> {
+  return client.put<AdminProjectMutationResponse>(
+    `/api/admin/projects/${encodeURIComponent(id)}/media`,
+    input,
+    {
+      validate: isAdminProjectMutationResponse,
+    },
+  );
+}
+
+export function deleteAdminProject(
+  client: AdminApiClient,
+  id: string,
+): Promise<AdminApiResult<AdminDeleteResponse>> {
+  return client.delete<AdminDeleteResponse>(`/api/admin/projects/${encodeURIComponent(id)}`, {
+    validate: isAdminDeleteResponse,
   });
 }
 
