@@ -121,7 +121,13 @@ src/
 
 ## 6. Security Architecture Summary
 
-- **Auth & Sessions:** Single Owner account seeded via CLI bootstrap script (no public signup). Argon2id password verification -> TOTP 6-digit verification (or single-use hashed recovery code) -> session regeneration to prevent fixation -> `HttpOnly`, `SameSite=Lax`, `Secure` (when `TRUST_PROXY=true` / HTTPS) cookie.
+- **Auth & Cryptographic Services (`apps/api/src/modules/auth/` — implemented & verified in T4.2):**
+  - `PasswordService` (`password.service.ts`): Argon2id (`@node-rs/argon2`, `m=19456 KiB`, `t=3`, `p=1`, `outputLen=32`, 16-byte random salt) with strict password policy (12–128 chars, upper/lower/digit/symbol, no null bytes) and `needsRehash` inspection.
+  - `SecretCipherService` (`secret-cipher.service.ts`): AES-256-GCM authenticated encryption (`v1:<iv>:<tag>:<ciphertext>`, 96-bit fresh random nonce, domain-separated AAD) keyed by `TOTP_ENCRYPTION_KEY` (strict 32-byte hex validation, fails closed on tampering or wrong/missing key).
+  - `TotpService` (`totp.service.ts`): RFC 6238 TOTP via `otplib` v13 (160-bit Base32 secrets, `otpauth://totp/...` URIs, 6 digits, 30s period, ±30s clock-drift tolerance), persisting only AES-256-GCM ciphertext in `owner_users.totp_secret_encrypted`.
+  - `RecoveryCodesService` (`recovery-codes.service.ts`): 10 unambiguous 12-char `XXXX-XXXX-XXXX` codes (60-bit entropy), stored exclusively as HKDF-derived HMAC-SHA256 hashes in `owner_recovery_codes`, verified in constant time, and consumed atomically via conditional PostgreSQL `UPDATE ... WHERE used_at IS NULL` inside a transaction to prevent concurrent reuse.
+  - `owner-bootstrap.service.ts` + `apps/api/src/cli/bootstrap-owner.ts`: Atomic single-owner bootstrap serialized with `pg_advisory_xact_lock`, rejecting CLI password flags and displaying TOTP setup + recovery codes once.
+- **Sessions & HTTP Auth (T4.3):** PostgreSQL-backed sessions (`sessions` table with hashed tokens, expiration, revocation, two-step 2FA state) -> `HttpOnly`, `SameSite=Lax`, `Secure` (when `TRUST_PROXY=true` / HTTPS) cookie.
 - **CSRF:** Synchronizer token pattern (token bound to session, verified via `X-CSRF-Token` header on all `POST`/`PUT`/`PATCH`/`DELETE` admin routes).
 - **Rate Limiting:** Dedicated `express-rate-limit` tiers for login/2FA (strict), contact form (moderate), and general API traffic.
 - **HTTP Headers:** `helmet` with explicit CSP-friendly defaults, `X-Frame-Options`, `Referrer-Policy`, `X-Content-Type-Options: nosniff`.

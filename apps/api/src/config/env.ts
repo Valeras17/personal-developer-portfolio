@@ -9,6 +9,8 @@ const envSchema = z.object({
     .default("false")
     .transform((v) => v === "true"),
   DATABASE_URL: z.string().optional().default(""),
+  TOTP_ENCRYPTION_KEY: z.string().optional().default(""),
+  TOTP_ISSUER: z.string().trim().min(1).default("Personal Developer Portfolio"),
   MONGODB_URI: z.string().optional().default(""),
   MEDIA_STORAGE_DIR: z.string().default("./.local-data/media"),
   PUBLIC_SITE_URL: z.string().url().default("http://127.0.0.1:3000"),

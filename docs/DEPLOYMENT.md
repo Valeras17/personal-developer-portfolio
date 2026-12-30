@@ -110,7 +110,59 @@ Select an option:
 
 ---
 
-## 7. Known Android 14 Limitation — Phantom Process Killer
+## 7. First-Time Owner Account Bootstrap (TOTP 2FA & Recovery Codes)
+
+The portfolio supports a **single Owner account** initialized once via the interactive bootstrap CLI (`apps/api/src/cli/bootstrap-owner.ts`). Public registration is disabled.
+
+### Prerequisites & Required Environment Variables
+
+Set the following in your local `.env` (development) or `~/portfolio/config/.env` (`chmod 600` on Realme GT Neo 3 production — never commit to Git):
+
+- `DATABASE_URL` — PostgreSQL connection string (`127.0.0.1:5435` for Docker dev; `127.0.0.1:5432` for Termux production).
+- `TOTP_ENCRYPTION_KEY` — exact 64-character hex string (32 random bytes for AES-256-GCM). **Never hardcode or rotate without re-encrypting stored secrets; never let the app auto-generate a temporary key.**
+- `TOTP_ISSUER` (optional, default `"Personal Developer Portfolio"`).
+
+Generate a cryptographically random 32-byte encryption key directly on the target host without saving it in shell history or Git:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+### Running the Bootstrap CLI
+
+Ensure SQL migrations have been applied first (`npm run db:migrate --workspace=@portfolio/api`, or `npm run db:migrate:prod --workspace=@portfolio/api` on the phone).
+
+- **Local development (Windows / Docker PG 18):**
+  ```bash
+  npm run owner:bootstrap --workspace=@portfolio/api
+  ```
+- **Production compiled build (Termux / Linux):**
+  ```bash
+  npm run owner:bootstrap:prod --workspace=@portfolio/api
+  ```
+
+> **Security rules enforced by the CLI:**
+>
+> - Never pass `--password` or `-p` as CLI flags (the script explicitly refuses password arguments to prevent shell history and process-list leaks).
+> - Enter the password interactively in the masked TTY prompt (minimum 12 characters, uppercase, lowercase, digit, and symbol).
+> - If an Owner already exists, the CLI immediately refuses to create a second account.
+
+### Completing TOTP Enrollment & Saving Recovery Codes
+
+On success, the CLI prints the following **exactly once**:
+
+1. **TOTP Provisioning URI (`otpauth://totp/...`) and Manual Base32 Key:** Add a new TOTP entry in your authenticator app (Google Authenticator, Aegis, Bitwarden, 1Password, etc.) by entering the Base32 key or scanning a locally generated QR of the URI.
+2. **10 One-Time Recovery Codes (`XXXX-XXXX-XXXX`):** Store them immediately in an offline password manager or printed vault. Only HMAC-SHA256 hashes are stored in PostgreSQL; plaintext codes cannot be recovered later.
+
+### Handling Failed or Interrupted Bootstrap
+
+- Owner creation and all 10 recovery code inserts execute inside a single PostgreSQL transaction guarded by an advisory lock.
+- If the script fails or is interrupted (`Ctrl+C`) before completion, PostgreSQL rolls back the transaction cleanly so no partial Owner record remains. Fix the configuration/input error and re-run the CLI safely.
+- Clear your terminal scrollback after copying the TOTP key and recovery codes, and never redirect bootstrap output into Git-tracked files or shared logs.
+
+---
+
+## 8. Known Android 14 Limitation — Phantom Process Killer
 
 - **Verified Evidence:** `dumpsys activity settings` shows `max_phantom_processes=32`; `dumpsys activity processes` tracks Termux child processes as `PhantomProcessRecord`; historical `postgres.log` showed abrupt postmaster exits.
 - **OS Restriction:** Realme UI (Android 14) denies `adb shell settings put global settings_enable_monitor_phantom_procs false` without `WRITE_SECURE_SETTINGS`.
