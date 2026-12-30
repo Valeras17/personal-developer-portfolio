@@ -184,7 +184,29 @@ On success, the CLI prints the following **exactly once**:
 
 ---
 
-## 9. Known Android 14 Limitation — Phantom Process Killer
+## 9. Optional MongoDB Atlas Configuration (Isolated Cloud Demo)
+
+MongoDB Atlas is **strictly optional** and isolated to the administrative Cloud Database Demo (`/api/admin/cloud-demo/*`). Core portfolio features use PostgreSQL 18 exclusively.
+
+- **Optional environment variables (`.env` / `~/portfolio/config/.env`, never commit real URIs):**
+  - `MONGODB_URI` — MongoDB Atlas SRV connection string (leave blank to disable the cloud demo cleanly).
+  - `MONGODB_DB_NAME` — Target database name (default `portfolio_demo`).
+  - `MONGODB_SERVER_SELECTION_TIMEOUT_MS` — Server selection timeout in ms (default `5000`).
+  - `MONGODB_CONNECT_TIMEOUT_MS` — Socket connect timeout in ms (default `5000`).
+  - `MONGODB_MAX_POOL_SIZE` — Maximum connection pool size (default `5`, kept lean for mobile/Termux RAM).
+- **Behavior when credentials are absent (`MONGODB_URI=`):**
+  - The API starts immediately without attempting any MongoDB network calls.
+  - `GET /api/health` reports `dependencies.mongodbAtlas: "not_configured"` with overall `status: "ok"`.
+  - `GET /api/admin/cloud-demo/status` reports `{ enabled: false, available: false, status: "disabled" }`; CRUD requests return `503 CLOUD_DEMO_DISABLED` without touching PostgreSQL.
+- **Behavior when Atlas is unreachable or credentials fail:**
+  - API startup and all PostgreSQL-backed endpoints remain 100% unaffected.
+  - `GET /api/admin/cloud-demo/status` returns `status: "unavailable"` without exposing URIs, credentials, or driver stack traces; CRUD endpoints return `503 CLOUD_DEMO_UNAVAILABLE`.
+  - Once network connectivity to Atlas returns, the next status/CRUD request reconnects automatically without restarting the API process.
+- **Android ARM64 compatibility:** The official `mongodb` Node.js driver relies on pure-JS dependencies (`bson`, `@mongodb-js/saslprep`, `mongodb-connection-string-url`) with all native compression/KMS add-ons strictly optional, so `npm ci --omit=dev` works cleanly on Termux ARM64.
+
+---
+
+## 10. Known Android 14 Limitation — Phantom Process Killer
 
 - **Verified Evidence:** `dumpsys activity settings` shows `max_phantom_processes=32`; `dumpsys activity processes` tracks Termux child processes as `PhantomProcessRecord`; historical `postgres.log` showed abrupt postmaster exits.
 - **OS Restriction:** Realme UI (Android 14) denies `adb shell settings put global settings_enable_monitor_phantom_procs false` without `WRITE_SECURE_SETTINGS`.

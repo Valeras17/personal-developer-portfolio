@@ -25,7 +25,17 @@ const envSchema = z
     COOKIE_SAMESITE: z.enum(["lax", "strict"]).default("lax"),
     TOTP_ENCRYPTION_KEY: z.string().optional().default(""),
     TOTP_ISSUER: z.string().trim().min(1).default("Personal Developer Portfolio"),
-    MONGODB_URI: z.string().optional().default(""),
+    MONGODB_URI: z.string().trim().optional().default(""),
+    MONGODB_DB_NAME: z
+      .string()
+      .trim()
+      .min(1)
+      .max(63)
+      .regex(/^[A-Za-z0-9_-]+$/, "MONGODB_DB_NAME contains invalid characters")
+      .default("portfolio_demo"),
+    MONGODB_SERVER_SELECTION_TIMEOUT_MS: z.coerce.number().int().min(500).max(30_000).default(5000),
+    MONGODB_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(500).max(30_000).default(5000),
+    MONGODB_MAX_POOL_SIZE: z.coerce.number().int().min(1).max(50).default(5),
     MEDIA_STORAGE_DIR: z.string().trim().min(1).default("./.local-data/media"),
     MAX_IMAGE_SIZE_MB: z.coerce.number().int().min(1).max(50).default(10),
     MAX_DOCUMENT_SIZE_MB: z.coerce.number().int().min(1).max(50).default(20),

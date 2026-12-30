@@ -61,7 +61,7 @@ src/
 │   ├── projects/    # Public catalog/detail (published-only) + Owner CRUD & media linking (T4.4)
 │   ├── media/       # Secure uploads, magic-byte validation, metadata, Range streaming, CV
 │   ├── contact/     # Public contact form submission (rate-limited + honeypot) + Owner inbox CRUD (T4.6)
-│   └── cloud-demo/  # Isolated MongoDB Atlas CRUD demonstration module
+│   └── cloud-demo/  # Isolated MongoDB Atlas status & CRUD demonstration module (T4.7)
 ├── app.ts           # Express application factory (testable via Supertest without listening)
 └── server.ts        # Process bootstrap, graceful shutdown on SIGTERM/SIGINT
 ```
@@ -92,14 +92,19 @@ src/
   - `contact_messages` (UUID PK, `sender_name`, `sender_email`, `subject`, `message`, `is_read`, `read_at`, `created_at`)
 - **Security:** Bound strictly to `127.0.0.1:5432`; production `pg_hba.conf` enforces `scram-sha-256` on loopback TCP and `peer` for local Termux socket admin; non-superuser application role `portfolio_app`.
 
-### 4.2 MongoDB Atlas (Isolated Cloud Database Integration)
+### 4.2 MongoDB Atlas (Isolated Cloud Database Integration — Implemented & Verified in T4.7)
 
 - **Purpose:** Satisfies the required additional cloud database demonstration with real CRUD operations in the admin panel (`/admin/cloud-demo`, API `/api/admin/cloud-demo/*`).
-- **Collection:** Dedicated collection `portfolio_cloud_demo_entries` (fields: `_id`, `title`, `category`, `notes`, `createdAt`, `updatedAt`).
-- **Strict Isolation:**
-  - Zero foreign keys or synchronization with PostgreSQL.
-  - Configured via optional `MONGODB_URI` with bounded timeouts (`serverSelectionTimeoutMS: 5000`, `connectTimeoutMS: 5000`, `maxPoolSize: 5`).
-  - If `MONGODB_URI` is unset or Atlas is unreachable, `/api/admin/cloud-demo/status` returns `{ configured, available: false, message }`, all PostgreSQL-backed public and admin features remain 100% operational.
+- **Connection Layer (`apps/api/src/infra/mongodb.service.ts`):**
+  - Uses the official pure-JS `mongodb` Node.js driver (`ServerApiVersion.v1`, `strict: true`, `deprecationErrors: true`) with configurable bounded timeouts (`MONGODB_SERVER_SELECTION_TIMEOUT_MS=5000`, `MONGODB_CONNECT_TIMEOUT_MS=5000`, `MONGODB_MAX_POOL_SIZE=5`).
+  - Lazy, non-blocking initialization deduplicates concurrent `connect()` calls and exposes four explicit states: `disabled`, `connecting`, `connected`, and `unavailable` (zero credentials, URIs, or driver stack traces ever exposed to API responses or logs).
+  - Cleanly closes the `MongoClient` on graceful shutdown (`SIGTERM`/`SIGINT`) and automatically recovers on subsequent requests when Atlas returns without requiring a server restart.
+- **Collection & Endpoints (`apps/api/src/modules/cloud-demo/`):**
+  - Hardcoded server-side collection `portfolio_cloud_demo_entries` (`_id`, `title`, `category`, `notes`, `createdAt`, `updatedAt`); clients cannot supply collection names, database names, or MongoDB query operators.
+  - Owner-only routes protected by `requireOwnerAuth` (and `requireCsrf` on mutations): `GET /api/admin/cloud-demo/status`, `GET /api/admin/cloud-demo/entries` (bounded pagination, exact-string `category` filter via `$eq`, deterministic sort `{ createdAt: -1, _id: -1 }`), `GET /api/admin/cloud-demo/entries/:id`, `POST /api/admin/cloud-demo/entries`, `PATCH /api/admin/cloud-demo/entries/:id`, `DELETE /api/admin/cloud-demo/entries/:id`.
+- **Strict Isolation & Graceful Fallback:**
+  - Zero foreign keys, dual writes, queues, or synchronization with PostgreSQL.
+  - If `MONGODB_URI` is unset (`disabled`) or Atlas is unreachable (`unavailable`), `GET /api/admin/cloud-demo/status` returns `200` with accurate status metadata, `GET /api/health` remains `200 ok` with `mongodbAtlas: "not_configured" | "unavailable"`, CRUD endpoints return consistent `503` (`CLOUD_DEMO_DISABLED` / `CLOUD_DEMO_UNAVAILABLE`) with zero fallback writes to PostgreSQL, and all PostgreSQL-backed public and admin features remain 100% operational.
 
 ---
 

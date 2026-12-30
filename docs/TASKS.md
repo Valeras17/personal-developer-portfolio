@@ -1,7 +1,7 @@
 # Development Execution Plan — Personal Developer Portfolio
 
-**Project Status:** `IN PROGRESS — PHASE 4 (CORE BACKEND & DATABASE)`  
-**Active Task:** `T4.7 — Implement isolated MongoDB Atlas cloud-demo module (status + CRUD + graceful unavailable fallback) with unit/integration tests`
+**Project Status:** `IN PROGRESS — PHASE 5 (FRONTEND & PUBLIC EXPERIENCE)`  
+**Active Task:** `T5.1 — Implement shared visual design system (Space Grotesk + IBM Plex Sans, CSS tokens, responsive layout shell, accessible navigation header & footer)`
 
 > Legend: `- [x] ~~Completed task~~` · `- [ ]` Pending task · Only one task is marked `[IN PROGRESS]` at a time.
 
@@ -40,11 +40,11 @@
 - [x] ~~T4.4 — Implement public & admin `content` (profile, about, skills, SEO settings) and `projects` CRUD API modules with Zod validation and integration tests~~ _(Verified 2026-12-30: `packages/shared` content/projects Zod schemas, `content` & `projects` API modules with draft isolation, batch media metadata projection without N+1, singleton profile upsert, Owner auth+CSRF; 50/50 tests including live Docker PG 18 Supertest suites, format/lint/typecheck/build OK)_
 - [x] ~~T4.5 — Implement local `media` storage (magic-byte validation, safe filenames, upload/delete/order, CV upload) and `/media/:id` delivery with HTTP `Range` support + tests~~ _(Verified 2026-12-30: `LocalMediaStorageService`, 64-byte magic-byte validation, `multer` disk streaming, `/api/admin/media/{upload,cv,:id}`, active-CV deletion guard, `GET`/`HEAD /media/:id` with video HTTP `Range`/`If-Range`/`206`/`416` & disconnect cleanup; 58/58 tests including live Docker PG 18 integration tests, format/lint/typecheck/build OK)_
 - [x] ~~T4.6 — Implement public `contact` submission and admin inbox CRUD API with rate limiting and integration tests~~ _(Verified 2026-12-30: `packages/shared` strict contact Zod schemas, `POST /api/contact` with `RATE_LIMIT_CONTACT_*` limiter + `Origin` guard + silent `website` honeypot, `/api/admin/contact` paginated inbox with `isRead` filtering, detail, read/unread toggle, delete behind Owner auth+CSRF; 61/61 tests including live Docker PG 18 Supertest suites, format/lint/typecheck/build OK)_
-- [ ] **[IN PROGRESS]** T4.7 — Implement isolated MongoDB Atlas `cloud-demo` module (status + CRUD + graceful unavailable fallback) with unit/integration tests
+- [x] ~~T4.7 — Implement isolated MongoDB Atlas `cloud-demo` module (status + CRUD + graceful unavailable fallback) with unit/integration tests~~ _(Verified 2026-12-30: `MongoConnectionService` with lazy connect, deduped init, 4-state status `disabled|connecting|connected|unavailable`, `CloudDemoRepository`/`CloudDemoService` on fixed `portfolio_cloud_demo_entries`, Owner auth+CSRF `/api/admin/cloud-demo/{status,entries,:id}`, graceful `503` fallback & live recovery without restart; 69/69 tests passing + 1 optional live-Atlas test skipped without `TEST_MONGODB_URI`, compiled API boot verified without MongoDB creds, format/lint/typecheck/build OK)_
 
 ## Phase 5 — Frontend & Public Experience
 
-- [ ] T5.1 — Implement shared visual design system (`Space Grotesk` + `IBM Plex Sans`, CSS tokens, responsive layout shell, accessible navigation header & footer)
+- [ ] **[IN PROGRESS]** T5.1 — Implement shared visual design system (`Space Grotesk` + `IBM Plex Sans`, CSS tokens, responsive layout shell, accessible navigation header & footer)
 - [ ] T5.2 — Implement SSR Home (`/`), About (`/about`), and Skills (`/skills`) pages wired to live API
 - [ ] T5.3 — Implement Projects Gallery (`/projects`) with filter control and Project Detail (`/projects/[slug]`) with image gallery, HTML5 video player (Range seeking), and document links
 - [ ] T5.4 — Implement Contact (`/contact`) validated form and Resume/CV download page/link

@@ -3,6 +3,7 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import type { ApiConfig } from "./config/env.js";
 import type { AppDatabase } from "./db/client.js";
+import { MongoConnectionService } from "./infra/mongodb.service.js";
 import { createRequireOwnerAuth } from "./middleware/auth.middleware.js";
 import { createRequireCsrf } from "./middleware/csrf.middleware.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
@@ -17,6 +18,7 @@ import {
   SessionService,
   TotpService,
 } from "./modules/auth/index.js";
+import { CloudDemoService, createAdminCloudDemoRouter } from "./modules/cloud-demo/index.js";
 import {
   ContactService,
   createAdminContactRouter,
@@ -55,6 +57,8 @@ export interface AppDependencies {
   mediaStorage?: LocalMediaStorageService;
   mediaService?: MediaService;
   contactService?: ContactService;
+  mongoConnectionService?: MongoConnectionService;
+  cloudDemoService?: CloudDemoService;
 }
 
 export function createApp(config: ApiConfig, deps: AppDependencies = {}): Express {
@@ -80,7 +84,17 @@ export function createApp(config: ApiConfig, deps: AppDependencies = {}): Expres
     );
   }
 
-  app.use("/api/health", createHealthRouter(config));
+  const mongoConnectionService =
+    deps.mongoConnectionService ??
+    new MongoConnectionService({
+      uri: config.MONGODB_URI,
+      dbName: config.MONGODB_DB_NAME,
+      serverSelectionTimeoutMS: config.MONGODB_SERVER_SELECTION_TIMEOUT_MS,
+      connectTimeoutMS: config.MONGODB_CONNECT_TIMEOUT_MS,
+      maxPoolSize: config.MONGODB_MAX_POOL_SIZE,
+    });
+
+  app.use("/api/health", createHealthRouter(config, mongoConnectionService));
 
   if (deps.db) {
     const passwordService = deps.passwordService ?? new PasswordService();
@@ -126,6 +140,7 @@ export function createApp(config: ApiConfig, deps: AppDependencies = {}): Expres
         },
       });
     const contactService = deps.contactService ?? new ContactService(deps.db);
+    const cloudDemoService = deps.cloudDemoService ?? new CloudDemoService(mongoConnectionService);
 
     app.use(
       "/api/auth",
@@ -183,6 +198,14 @@ export function createApp(config: ApiConfig, deps: AppDependencies = {}): Expres
       "/api/admin/contact",
       createAdminContactRouter({
         contactService,
+        requireOwnerAuth,
+        requireCsrf,
+      }),
+    );
+    app.use(
+      "/api/admin/cloud-demo",
+      createAdminCloudDemoRouter({
+        cloudDemoService,
         requireOwnerAuth,
         requireCsrf,
       }),

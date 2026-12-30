@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  cloudDemoIdParamSchema,
+  cloudDemoStatusResponseSchema,
   contactSubmissionSchema,
+  createCloudDemoEntrySchema,
   createProjectSchema,
   healthResponseSchema,
+  listCloudDemoQuerySchema,
+  updateCloudDemoEntrySchema,
   updateSeoSchema,
 } from "./index.js";
 
@@ -66,5 +71,44 @@ describe("@portfolio/shared schemas", () => {
       updateSeoSchema.safeParse({ socialLinks: { github: "javascript:alert(1)" } }).success,
     ).toBe(false);
     expect(updateSeoSchema.safeParse({ seoTitle: "<b>Unsafe</b>" }).success).toBe(false);
+  });
+
+  it("validates cloud demo schemas strictly and rejects operator injection payloads", () => {
+    const valid = createCloudDemoEntrySchema.parse({
+      title: "  Atlas Latency Check  ",
+      category: "  Diagnostic ",
+      notes: "Measured round-trip CRUD latency from Termux host.",
+    });
+    expect(valid.title).toBe("Atlas Latency Check");
+    expect(valid.category).toBe("Diagnostic");
+
+    expect(
+      createCloudDemoEntrySchema.safeParse({
+        title: "Valid",
+        category: { $ne: null },
+        notes: "NoSQL operator injection attempt",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      listCloudDemoQuerySchema.safeParse({
+        page: "1",
+        limit: "20",
+        collection: "users",
+      }).success,
+    ).toBe(false);
+
+    expect(updateCloudDemoEntrySchema.safeParse({}).success).toBe(false);
+    expect(cloudDemoIdParamSchema.safeParse({ id: "not-an-object-id" }).success).toBe(false);
+    expect(cloudDemoIdParamSchema.safeParse({ id: "507f1f77bcf86cd799439011" }).success).toBe(true);
+
+    const status = cloudDemoStatusResponseSchema.parse({
+      enabled: false,
+      available: false,
+      status: "disabled",
+      message: "MongoDB Atlas cloud demo is not configured.",
+      checkedAt: new Date().toISOString(),
+    });
+    expect(status.status).toBe("disabled");
   });
 });
