@@ -76,6 +76,29 @@ src/
 
 ---
 
+## 3.1 Frontend Modular Structure (`apps/web/src/` — Established in T5.1)
+
+```text
+apps/web/src/
+├── styles/
+│   └── tokens.css           # Architectural Blueprint Light semantic CSS custom properties
+├── lib/
+│   ├── site-config.ts       # PUBLIC_SITE_URL and INTERNAL_API_URL runtime configuration
+│   └── navigation.ts        # Public navigation registry with progressive Phase 5 activation guard
+├── components/
+│   └── layout/              # Reusable Container, SiteHeader, SiteFooter, SiteShell + RTL tests
+└── app/
+    ├── globals.css          # Base reset, typography, layout primitives, responsive & reduced-motion CSS
+    ├── layout.tsx           # RootLayout: next/font/google (Space Grotesk + IBM Plex Sans), metadata, SkipLink
+    └── (public)/
+        ├── layout.tsx       # Public route group wrapping public portfolio routes in SiteShell
+        └── page.tsx         # Public landing route (wired to live API in T5.2)
+```
+
+Using the `(public)` App Router route group keeps the public header/footer cleanly separated from the upcoming `/admin` sidebar workspace (Phase 6), while sharing fonts, tokens, and skip navigation through `RootLayout`.
+
+---
+
 ## 4. Database Responsibilities & Isolation
 
 ### 4.1 PostgreSQL 18 (Primary Database — Local on Phone / Docker in Dev)

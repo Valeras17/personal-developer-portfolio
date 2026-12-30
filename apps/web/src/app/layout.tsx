@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans, Space_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 import { getPublicSiteUrl } from "@/lib/site-config";
@@ -17,6 +17,10 @@ const ibmPlexSans = IBM_Plex_Sans({
   variable: "--font-body",
   display: "swap",
 });
+
+export const viewport: Viewport = {
+  themeColor: "#f8fafc",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(getPublicSiteUrl()),

@@ -1,7 +1,7 @@
 # Development Execution Plan — Personal Developer Portfolio
 
 **Project Status:** `IN PROGRESS — PHASE 5 (FRONTEND & PUBLIC EXPERIENCE)`  
-**Active Task:** `T5.1 — Implement shared visual design system (Space Grotesk + IBM Plex Sans, CSS tokens, responsive layout shell, accessible navigation header & footer)`
+**Active Task:** `T5.2 — Implement SSR Home (/), About (/about), and Skills (/skills) pages wired to live API`
 
 > Legend: `- [x] ~~Completed task~~` · `- [ ]` Pending task · Only one task is marked `[IN PROGRESS]` at a time.
 
@@ -44,8 +44,8 @@
 
 ## Phase 5 — Frontend & Public Experience
 
-- [ ] **[IN PROGRESS]** T5.1 — Implement shared visual design system (`Space Grotesk` + `IBM Plex Sans`, CSS tokens, responsive layout shell, accessible navigation header & footer)
-- [ ] T5.2 — Implement SSR Home (`/`), About (`/about`), and Skills (`/skills`) pages wired to live API
+- [x] ~~T5.1 — Implement shared visual design system (`Space Grotesk` + `IBM Plex Sans`, CSS tokens, responsive layout shell, accessible navigation header & footer)~~ _(Verified 2026-12-30: `tokens.css` Architectural Blueprint Light tokens, `globals.css` base/responsive/reduced-motion rules, `next/font/google` `Space Grotesk` + `IBM Plex Sans`, reusable `Container`/`SiteHeader`/`SiteFooter`/`SiteShell`, `(public)` App Router route group, accessible mobile menu with `aria-expanded` & Escape focus restoration, placeholder links for unimplemented Phase 5 routes; 77/77 tests including 11 `@portfolio/web` Vitest+RTL tests, format/lint/typecheck/build OK; live Chrome visual check deferred because host Chrome remote debugging was unavailable)_
+- [ ] **[IN PROGRESS]** T5.2 — Implement SSR Home (`/`), About (`/about`), and Skills (`/skills`) pages wired to live API
 - [ ] T5.3 — Implement Projects Gallery (`/projects`) with filter control and Project Detail (`/projects/[slug]`) with image gallery, HTML5 video player (Range seeking), and document links
 - [ ] T5.4 — Implement Contact (`/contact`) validated form and Resume/CV download page/link
 - [ ] T5.5 — Implement Technical SEO (`generateMetadata`, canonical URLs, Open Graph, JSON-LD Schema.org, dynamic `/sitemap.xml`, `/robots.txt`) and frontend component tests
