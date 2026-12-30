@@ -11,7 +11,7 @@ vi.mock("@/lib/public-api", () => ({
 }));
 
 import { ContactForm } from "@/components/contact";
-import ContactPage, { metadata as contactMetadata } from "./page";
+import ContactPage, { generateMetadata as generateContactMetadata } from "./page";
 
 const SAMPLE_PROFILE: PublicProfileResponse = {
   initialized: true,
@@ -59,8 +59,9 @@ describe("Contact Page (/contact) and ContactForm", () => {
   });
 
   it("renders SSR Contact page with API profile details, missing optional info, and unavailable fallback", async () => {
+    const contactMetadata = generateContactMetadata();
     expect(contactMetadata.title).toBe("Contact");
-    expect(contactMetadata.alternates).toEqual({ canonical: "/contact" });
+    expect(contactMetadata.alternates).toEqual({ canonical: "http://127.0.0.1:3000/contact" });
 
     mocks.getCachedPublicProfile.mockResolvedValue({ ok: true, data: SAMPLE_PROFILE });
     const { unmount } = render(await ContactPage());

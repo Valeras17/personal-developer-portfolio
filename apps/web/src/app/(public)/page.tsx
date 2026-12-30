@@ -2,36 +2,44 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Container } from "@/components/layout";
 import { SocialLinksList, StateNotice } from "@/components/public";
+import { JsonLdScript } from "@/components/seo";
+import { buildHomeJsonLd } from "@/lib/json-ld";
 import {
   getCachedFeaturedProjects,
   getCachedPublicProfile,
   getCachedPublicSkills,
 } from "@/lib/public-api";
+import {
+  buildPageMetadata,
+  buildPublicMediaUrl,
+  DEFAULT_SITE_DESCRIPTION,
+  DEFAULT_SITE_NAME,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
-
-const FALLBACK_HOME_TITLE = "Personal Developer Portfolio";
-const FALLBACK_HOME_DESCRIPTION =
-  "Full-Stack software engineer portfolio featuring production web applications, backend architecture, and technical skills.";
 
 export async function generateMetadata(): Promise<Metadata> {
   const profileResult = await getCachedPublicProfile();
   const profile =
     profileResult.ok && profileResult.data.initialized ? profileResult.data.profile : null;
 
+  const siteName = profile?.seo?.siteName || profile?.fullName || DEFAULT_SITE_NAME;
   const title =
     profile?.seo?.title ||
-    (profile ? `${profile.fullName} — ${profile.headline}` : FALLBACK_HOME_TITLE);
+    (profile ? `${profile.fullName} — ${profile.headline}` : DEFAULT_SITE_NAME);
   const description =
-    profile?.seo?.description || profile?.shortSummary || FALLBACK_HOME_DESCRIPTION;
+    profile?.seo?.description || profile?.shortSummary || DEFAULT_SITE_DESCRIPTION;
+  const ogImageUrl = buildPublicMediaUrl(profile?.seo?.ogImageMediaId);
 
-  return {
-    title: { absolute: title },
+  return buildPageMetadata({
+    title,
+    absoluteTitle: true,
     description,
-    alternates: {
-      canonical: "/",
-    },
-  };
+    pathname: "/",
+    siteName,
+    ogType: "website",
+    image: ogImageUrl ? { url: ogImageUrl, alt: siteName } : null,
+  });
 }
 
 export default async function HomePage() {
@@ -51,6 +59,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <JsonLdScript data={buildHomeJsonLd(profile)} />
       <Container as="section" className="hero-section" aria-labelledby="home-heading">
         {!profileResult.ok ? (
           <>

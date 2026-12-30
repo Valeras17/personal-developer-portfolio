@@ -4,16 +4,17 @@ import { ContactForm } from "@/components/contact";
 import { Container } from "@/components/layout";
 import { SocialLinksList, StateNotice } from "@/components/public";
 import { getCachedPublicProfile } from "@/lib/public-api";
+import { buildPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Contact",
-  description: "Send a message directly or use the published contact channels.",
-  alternates: {
-    canonical: "/contact",
-  },
-};
+export function generateMetadata(): Metadata {
+  return buildPageMetadata({
+    title: "Contact",
+    description: "Send a message directly or use the published contact channels.",
+    pathname: "/contact",
+  });
+}
 
 export default async function ContactPage() {
   const profileResult = await getCachedPublicProfile();

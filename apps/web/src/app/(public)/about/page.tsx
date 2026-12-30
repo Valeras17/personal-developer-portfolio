@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Container } from "@/components/layout";
 import { SocialLinksList, StateNotice } from "@/components/public";
+import { JsonLdScript } from "@/components/seo";
+import { buildProfilePageJsonLd } from "@/lib/json-ld";
 import { getCachedPublicAbout } from "@/lib/public-api";
+import { buildPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -13,13 +16,13 @@ export async function generateMetadata(): Promise<Metadata> {
   const aboutResult = await getCachedPublicAbout();
   const about = aboutResult.ok && aboutResult.data.initialized ? aboutResult.data.about : null;
 
-  return {
+  return buildPageMetadata({
     title: "About",
     description: about?.shortSummary || FALLBACK_ABOUT_DESCRIPTION,
-    alternates: {
-      canonical: "/about",
-    },
-  };
+    pathname: "/about",
+    siteName: about?.fullName || undefined,
+    ogType: about ? "profile" : "website",
+  });
 }
 
 function splitParagraphs(text: string): string[] {
@@ -41,6 +44,7 @@ export default async function AboutPage() {
 
   return (
     <Container as="section" className="page-section" aria-labelledby="about-heading">
+      {about && <JsonLdScript data={buildProfilePageJsonLd(about)} />}
       {!aboutResult.ok ? (
         <>
           <h1 id="about-heading" className="page-title">

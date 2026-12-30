@@ -2,17 +2,20 @@ import type { Metadata } from "next";
 import { Container } from "@/components/layout";
 import { StateNotice } from "@/components/public";
 import { getCachedPublicSkills } from "@/lib/public-api";
+import { buildPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Skills",
-  description:
-    "Structured technical skills across software engineering categories, sourced live from the portfolio API.",
-  alternates: {
-    canonical: "/skills",
-  },
-};
+const SKILLS_DESCRIPTION =
+  "Structured technical skills across software engineering categories, sourced live from the portfolio API.";
+
+export function generateMetadata(): Metadata {
+  return buildPageMetadata({
+    title: "Skills",
+    description: SKILLS_DESCRIPTION,
+    pathname: "/skills",
+  });
+}
 
 function toCategoryId(category: string, index: number): string {
   const slug = category

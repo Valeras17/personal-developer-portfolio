@@ -61,7 +61,7 @@ describe("Resume / CV Page (/cv)", () => {
 
     const meta = await generateCvMetadata();
     expect(meta.title).toBe("Resume / CV");
-    expect(meta.alternates).toEqual({ canonical: "/cv" });
+    expect(meta.alternates).toEqual({ canonical: "http://127.0.0.1:3000/cv" });
     expect(meta.robots).toBeUndefined();
 
     const { container } = render(await CvPage());

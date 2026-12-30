@@ -24,7 +24,7 @@ vi.mock("@/lib/public-api", () => ({
 
 import HomePage, { generateMetadata as generateHomeMetadata } from "./page";
 import AboutPage, { generateMetadata as generateAboutMetadata } from "./about/page";
-import SkillsPage, { metadata as skillsMetadata } from "./skills/page";
+import SkillsPage, { generateMetadata as generateSkillsMetadata } from "./skills/page";
 
 const SAMPLE_PROFILE: PublicProfileResponse = {
   initialized: true,
@@ -150,7 +150,12 @@ describe("SSR Public Pages (Home, About, Skills)", () => {
     const meta = await generateHomeMetadata();
     expect(meta.title).toEqual({ absolute: "Elena Vance — Full-Stack Systems Engineer" });
     expect(meta.description).toBe("Production TypeScript and PostgreSQL portfolio.");
-    expect(meta.alternates).toEqual({ canonical: "/" });
+    expect(meta.alternates).toEqual({ canonical: "http://127.0.0.1:3000/" });
+    expect(meta.openGraph).toMatchObject({
+      type: "website",
+      url: "http://127.0.0.1:3000/",
+      siteName: "Elena Vance",
+    });
 
     render(await HomePage());
 
@@ -231,7 +236,11 @@ describe("SSR Public Pages (Home, About, Skills)", () => {
     const meta = await generateAboutMetadata();
     expect(meta.title).toBe("About");
     expect(meta.description).toBe(SAMPLE_ABOUT.about?.shortSummary);
-    expect(meta.alternates).toEqual({ canonical: "/about" });
+    expect(meta.alternates).toEqual({ canonical: "http://127.0.0.1:3000/about" });
+    expect(meta.openGraph).toMatchObject({
+      type: "profile",
+      url: "http://127.0.0.1:3000/about",
+    });
 
     const { unmount } = render(await AboutPage());
     expect(
@@ -263,8 +272,9 @@ describe("SSR Public Pages (Home, About, Skills)", () => {
   });
 
   it("renders Skills page preserving category order, omitting empty proficiency, and handling empty/unavailable states", async () => {
+    const skillsMetadata = generateSkillsMetadata();
     expect(skillsMetadata.title).toBe("Skills");
-    expect(skillsMetadata.alternates).toEqual({ canonical: "/skills" });
+    expect(skillsMetadata.alternates).toEqual({ canonical: "http://127.0.0.1:3000/skills" });
 
     mocks.getCachedPublicSkills.mockResolvedValue({ ok: true, data: SAMPLE_SKILLS });
     const { unmount } = render(await SkillsPage());

@@ -6,6 +6,9 @@ export function getPublicSiteUrl(rawUrl: string | undefined = process.env.PUBLIC
   }
   try {
     const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return DEFAULT_PUBLIC_SITE_URL;
+    }
     return parsed.origin;
   } catch {
     return DEFAULT_PUBLIC_SITE_URL;

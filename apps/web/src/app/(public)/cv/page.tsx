@@ -7,6 +7,7 @@ import {
   getCachedPublicCvFileInfo,
   getCachedPublicProfile,
 } from "@/lib/public-api";
+import { buildPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -14,18 +15,20 @@ export async function generateMetadata(): Promise<Metadata> {
   const profileResult = await getCachedPublicProfile();
   const profile =
     profileResult.ok && profileResult.data.initialized ? profileResult.data.profile : null;
-  const hasActiveCv = Boolean(profile?.hasCv && profile?.activeCvMediaId);
+  const activeCvId = profile?.hasCv && profile?.activeCvMediaId ? profile.activeCvMediaId : null;
+  const fileInfoResult = activeCvId ? await getCachedPublicCvFileInfo(activeCvId) : null;
+  const isMissingOnDisk = fileInfoResult?.ok === false && fileInfoResult.reason === "not_found";
+  const hasDeliverableCv = Boolean(activeCvId && !isMissingOnDisk);
 
-  return {
+  return buildPageMetadata({
     title: "Resume / CV",
-    description: hasActiveCv
+    description: hasDeliverableCv
       ? `Download or view the current resume${profile?.fullName ? ` for ${profile.fullName}` : ""}.`
       : "Resume and curriculum vitae availability.",
-    alternates: {
-      canonical: "/cv",
-    },
-    ...(profileResult.ok && !hasActiveCv ? { robots: { index: false, follow: true } } : {}),
-  };
+    pathname: "/cv",
+    siteName: profile?.fullName || undefined,
+    robots: profileResult.ok && !hasDeliverableCv ? { index: false, follow: true } : undefined,
+  });
 }
 
 export default async function CvPage() {

@@ -4,11 +4,13 @@ import type { PublicProjectDetailDto, PublicProjectSummaryDto } from "@portfolio
 import type * as PublicApiModule from "@/lib/public-api";
 import type {
   ApiFetchResult,
+  PublicProfileResponse,
   PublicProjectDetailResponse,
   PublicProjectsResponse,
 } from "@/lib/public-api";
 
 const mocks = vi.hoisted(() => ({
+  getCachedPublicProfile: vi.fn<() => Promise<ApiFetchResult<PublicProfileResponse>>>(),
   getCachedPublicProjects: vi.fn<() => Promise<ApiFetchResult<PublicProjectsResponse>>>(),
   getCachedPublicProjectBySlug:
     vi.fn<(slug: string) => Promise<ApiFetchResult<PublicProjectDetailResponse>>>(),
@@ -21,6 +23,7 @@ vi.mock("@/lib/public-api", async (importOriginal) => {
   const actual = await importOriginal<typeof PublicApiModule>();
   return {
     ...actual,
+    getCachedPublicProfile: mocks.getCachedPublicProfile,
     getCachedPublicProjects: mocks.getCachedPublicProjects,
     getCachedPublicProjectBySlug: mocks.getCachedPublicProjectBySlug,
   };
@@ -30,7 +33,7 @@ vi.mock("next/navigation", () => ({
   notFound: mocks.notFound,
 }));
 
-import ProjectsPage, { metadata as projectsMetadata } from "./page";
+import ProjectsPage, { generateMetadata as generateProjectsMetadata } from "./page";
 import ProjectDetailPage, {
   generateMetadata as generateProjectDetailMetadata,
 } from "./[slug]/page";
@@ -129,11 +132,18 @@ const DETAIL_PROJECT: PublicProjectDetailDto = {
 describe("Projects Gallery (/projects) and Project Detail (/projects/[slug])", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.getCachedPublicProfile.mockResolvedValue({
+      ok: true,
+      data: { initialized: false, profile: null },
+    });
   });
 
   it("renders Projects Gallery with API projects, internal slug links, real technology filters, and interactive All/reset", async () => {
+    const projectsMetadata = generateProjectsMetadata();
     expect(projectsMetadata.title).toBe("Projects");
-    expect(projectsMetadata.alternates).toEqual({ canonical: "/projects" });
+    expect(projectsMetadata.alternates).toEqual({
+      canonical: "http://127.0.0.1:3000/projects",
+    });
 
     mocks.getCachedPublicProjects.mockResolvedValue({
       ok: true,
@@ -219,7 +229,21 @@ describe("Projects Gallery (/projects) and Project Detail (/projects/[slug])", (
     });
     expect(meta.title).toBe("Edge Portfolio Runtime");
     expect(meta.description).toBe(DETAIL_PROJECT.summary);
-    expect(meta.alternates).toEqual({ canonical: "/projects/edge-portfolio" });
+    expect(meta.alternates).toEqual({
+      canonical: "http://127.0.0.1:3000/projects/edge-portfolio",
+    });
+    expect(meta.openGraph).toMatchObject({
+      type: "article",
+      url: "http://127.0.0.1:3000/projects/edge-portfolio",
+      images: [
+        {
+          url: "http://127.0.0.1:3000/media/11111111-1111-4111-8111-111111111111",
+          alt: "Edge Portfolio architecture diagram",
+          type: "image/png",
+        },
+      ],
+    });
+    expect(meta.twitter).toMatchObject({ card: "summary_large_image" });
 
     const { container } = render(
       await ProjectDetailPage({ params: Promise.resolve({ slug: "edge-portfolio" }) }),

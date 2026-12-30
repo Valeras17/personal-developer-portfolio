@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans, Space_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
+import { DEFAULT_SITE_DESCRIPTION, DEFAULT_SITE_NAME, SITE_LOCALE } from "@/lib/seo";
 import { getPublicSiteUrl } from "@/lib/site-config";
 import "./globals.css";
 
@@ -24,12 +25,28 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(getPublicSiteUrl()),
+  applicationName: DEFAULT_SITE_NAME,
   title: {
-    default: "Personal Developer Portfolio",
-    template: "%s | Personal Developer Portfolio",
+    default: DEFAULT_SITE_NAME,
+    template: `%s | ${DEFAULT_SITE_NAME}`,
   },
-  description:
-    "Full-Stack software engineer portfolio featuring production web applications, backend architecture, and interactive project demos.",
+  description: DEFAULT_SITE_DESCRIPTION,
+  openGraph: {
+    type: "website",
+    locale: SITE_LOCALE,
+    siteName: DEFAULT_SITE_NAME,
+    title: DEFAULT_SITE_NAME,
+    description: DEFAULT_SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary",
+    title: DEFAULT_SITE_NAME,
+    description: DEFAULT_SITE_DESCRIPTION,
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

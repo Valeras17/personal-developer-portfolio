@@ -76,37 +76,42 @@ src/
 
 ---
 
-## 3.1 Frontend Modular Structure (`apps/web/src/` — Established in T5.1–T5.4)
+## 3.1 Frontend Modular Structure (`apps/web/src/` — Completed in Phase 5, T5.1–T5.5)
 
 ```text
 apps/web/src/
 ├── styles/
 │   └── tokens.css           # Architectural Blueprint Light semantic CSS custom properties
 ├── lib/
-│   ├── site-config.ts       # PUBLIC_SITE_URL and INTERNAL_API_URL runtime configuration
+│   ├── site-config.ts       # Validated PUBLIC_SITE_URL (http/https only) and INTERNAL_API_URL config
+│   ├── seo.ts               # Central absolute canonical, public media URL, Open Graph & Twitter metadata builder
+│   ├── json-ld.ts           # XSS-safe JSON-LD serializer & Schema.org builders (WebSite, Person, ProfilePage, CollectionPage, Project, BreadcrumbList)
 │   ├── public-api.ts        # Server-only API client (cache: "no-store", React cache() dedupe, HEAD /media/:id, 5s timeout)
 │   ├── contact-client.ts    # Same-origin browser submission client for POST /api/contact (400/429/network handling)
-│   └── navigation.ts        # Public navigation registry (all 6 public routes active as of T5.4)
+│   └── navigation.ts        # Public navigation registry (all 6 public routes active)
 ├── components/
-│   ├── layout/              # Reusable Container, SiteHeader, SiteFooter, SiteShell + RTL tests
+│   ├── layout/              # Reusable Container (forwards ARIA/HTML attrs), SiteHeader, SiteFooter, SiteShell
 │   ├── public/              # Server-rendered StateNotice (empty/unavailable), SocialLinksList, PageLoading
 │   ├── projects/            # ProjectsFilterGallery (technology filter) & ProjectImageGallery (keyboard lightbox)
-│   └── contact/             # Accessible ContactForm reusing @portfolio/shared contactSubmissionSchema
+│   ├── contact/             # Accessible ContactForm reusing @portfolio/shared contactSubmissionSchema
+│   └── seo/                 # Typed JsonLdScript rendering escaped application/ld+json
 └── app/
     ├── globals.css          # Base reset, typography, layout primitives, responsive & reduced-motion CSS
-    ├── layout.tsx           # RootLayout: next/font/google (Space Grotesk + IBM Plex Sans), metadata, SkipLink
+    ├── layout.tsx           # RootLayout: next/font/google (Space Grotesk + IBM Plex Sans), default OG/Twitter/robots, SkipLink
+    ├── sitemap.ts           # Dynamic /sitemap.xml (static routes, deliverable /cv, validated published projects, API-down fallback)
+    ├── robots.ts            # Dynamic /robots.txt (Allow / & /media/; Disallow /admin & /api; absolute Sitemap URL)
     └── (public)/
         ├── layout.tsx       # Public route group wrapping public routes in SiteShell with live profile title
         ├── error.tsx        # Safe error boundary without leaking raw errors or stack traces
-        ├── page.tsx         # SSR Home (/) — /api/profile, /api/projects?featured=true, /api/skills
-        ├── about/           # SSR About (/about) + route-scoped loading.tsx
+        ├── page.tsx         # SSR Home (/) — /api/profile, /api/projects?featured=true, /api/skills + WebSite/Person JSON-LD
+        ├── about/           # SSR About (/about) + ProfilePage JSON-LD + route-scoped loading.tsx
         ├── skills/          # SSR Skills (/skills) + route-scoped loading.tsx
-        ├── projects/        # SSR Projects Gallery (/projects) & Detail (/projects/[slug] + not-found.tsx)
+        ├── projects/        # SSR Projects Gallery (/projects + CollectionPage JSON-LD) & Detail (/projects/[slug] + Project JSON-LD + not-found.tsx)
         ├── contact/         # SSR Contact (/contact) + validated ContactForm & route-scoped loading.tsx
-        └── cv/              # SSR Resume/CV (/cv) backed by /api/profile + /media/:id?download=1
+        └── cv/              # SSR Resume/CV (/cv) backed by /api/profile + /media/:id?download=1 (noindex when absent)
 ```
 
-Using the `(public)` App Router route group keeps the public header/footer cleanly separated from the upcoming `/admin` sidebar workspace (Phase 6), while sharing fonts, tokens, and skip navigation through `RootLayout`. All dynamic public routes use `export const dynamic = "force-dynamic"` with `cache: "no-store"` over loopback `INTERNAL_API_URL`, deduplicated per request via React `cache()` across `generateMetadata()`, layout, and page Server Components. Browser contact submissions post directly to same-origin `POST /api/contact` (proxied to Express via Nginx in production and `next.config.ts` rewrites in dev), preserving genuine browser `Origin` headers and client IP rate limiting without introducing a duplicate proxy layer. Loading boundaries (`loading.tsx`) are scoped to non-404 segments (`/about`, `/skills`, `/contact`, `/cv`) rather than wrapping `/projects/[slug]`, ensuring unknown or unpublished project slugs return a genuine HTTP `404` status alongside the segment `not-found.tsx` UI instead of a streamed soft-404.
+Using the `(public)` App Router route group keeps the public header/footer cleanly separated from the upcoming `/admin` sidebar workspace (Phase 6), while sharing fonts, tokens, and skip navigation through `RootLayout`. All dynamic public routes, `sitemap.ts`, and `robots.ts` use `export const dynamic = "force-dynamic"` with `cache: "no-store"` over loopback `INTERNAL_API_URL`, evaluating `PUBLIC_SITE_URL` at request time (never trusting incoming `Host` headers) so canonicals, Open Graph URLs, JSON-LD `@id`/URLs, `/sitemap.xml`, and `/robots.txt` stay accurate across dynamic Quick Tunnel hostnames and custom domains alike. Browser contact submissions post directly to same-origin `POST /api/contact`, preserving genuine browser `Origin` headers and client IP rate limiting. Loading boundaries (`loading.tsx`) are scoped to non-404 segments (`/about`, `/skills`, `/contact`, `/cv`) rather than wrapping `/projects/[slug]`, ensuring unknown or unpublished project slugs return a genuine HTTP `404` status alongside the segment `not-found.tsx` UI.
 
 ---
 

@@ -4,7 +4,14 @@ import { notFound } from "next/navigation";
 import { Container } from "@/components/layout";
 import { ProjectImageGallery } from "@/components/projects";
 import { StateNotice } from "@/components/public";
-import { formatFileSize, getCachedPublicProjectBySlug } from "@/lib/public-api";
+import { JsonLdScript } from "@/components/seo";
+import { buildProjectDetailJsonLd } from "@/lib/json-ld";
+import {
+  formatFileSize,
+  getCachedPublicProfile,
+  getCachedPublicProjectBySlug,
+} from "@/lib/public-api";
+import { buildPageMetadata, buildPublicMediaUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +53,7 @@ export async function generateMetadata({ params }: ProjectDetailPageProps): Prom
       return {
         title: "Project not found",
         description: "The requested project could not be found.",
+        robots: { index: false, follow: false },
       };
     }
     return {
@@ -55,18 +63,32 @@ export async function generateMetadata({ params }: ProjectDetailPageProps): Prom
   }
 
   const { project } = result.data;
-  return {
+  const primaryImage = project.media.find((asset) => asset.kind === "image");
+  const primaryImageUrl = primaryImage ? buildPublicMediaUrl(primaryImage.id) : null;
+
+  return buildPageMetadata({
     title: project.title,
     description: project.summary,
-    alternates: {
-      canonical: `/projects/${project.slug}`,
-    },
-  };
+    pathname: `/projects/${project.slug}`,
+    ogType: "article",
+    publishedTime: project.publishedAt,
+    image:
+      primaryImage && primaryImageUrl
+        ? {
+            url: primaryImageUrl,
+            alt: primaryImage.altText || project.title,
+            type: primaryImage.mimeType,
+          }
+        : null,
+  });
 }
 
 export default async function ProjectDetailPage({ params }: ProjectDetailPageProps) {
   const { slug } = await params;
-  const result = await getCachedPublicProjectBySlug(slug);
+  const [result, profileResult] = await Promise.all([
+    getCachedPublicProjectBySlug(slug),
+    getCachedPublicProfile(),
+  ]);
 
   if (!result.ok) {
     if (result.reason === "not_found") {
@@ -98,6 +120,10 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   }
 
   const { project } = result.data;
+  const ownerName =
+    profileResult.ok && profileResult.data.initialized
+      ? (profileResult.data.profile?.fullName ?? null)
+      : null;
   const images = project.media.filter((asset) => asset.kind === "image");
   const videos = project.media.filter((asset) => asset.kind === "video");
   const documents = project.media.filter((asset) => asset.kind === "document");
@@ -109,6 +135,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
 
   return (
     <Container as="section" className="page-section project-detail" aria-labelledby="project-title">
+      <JsonLdScript data={buildProjectDetailJsonLd(project, ownerName)} />
       <div className="back-link-row">
         <Link href="/projects" className="inline-action-link">
           <span aria-hidden="true">←</span>

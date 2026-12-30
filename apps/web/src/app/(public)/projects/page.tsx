@@ -2,18 +2,23 @@ import type { Metadata } from "next";
 import { Container } from "@/components/layout";
 import { ProjectsFilterGallery } from "@/components/projects";
 import { StateNotice } from "@/components/public";
+import { JsonLdScript } from "@/components/seo";
+import { buildProjectsCollectionJsonLd } from "@/lib/json-ld";
 import { getCachedPublicProjects } from "@/lib/public-api";
+import { buildPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Projects",
-  description:
-    "Published software engineering projects with architecture notes, screenshots, local demonstration videos, and documentation.",
-  alternates: {
-    canonical: "/projects",
-  },
-};
+const PROJECTS_DESCRIPTION =
+  "Published software engineering projects with architecture notes, screenshots, local demonstration videos, and documentation.";
+
+export function generateMetadata(): Metadata {
+  return buildPageMetadata({
+    title: "Projects",
+    description: PROJECTS_DESCRIPTION,
+    pathname: "/projects",
+  });
+}
 
 export interface ProjectsPageProps {
   searchParams?: Promise<{ technology?: string | string[] }>;
@@ -62,6 +67,7 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
 
   return (
     <Container as="section" className="page-section" aria-labelledby="projects-heading">
+      {projectsResult.ok && <JsonLdScript data={buildProjectsCollectionJsonLd(projects)} />}
       <header className="page-header">
         <h1 id="projects-heading" className="page-title">
           Projects
