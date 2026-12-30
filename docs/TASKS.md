@@ -1,0 +1,83 @@
+# Development Execution Plan — Personal Developer Portfolio
+
+**Project Status:** `PHASE 3 COMPLETE — READY FOR PHASE 4`  
+**Active Task:** `T4.1 — Implement PostgreSQL Drizzle schema and initial SQL migration`
+
+> Legend: `- [x] ~~Completed task~~` · `- [ ]` Pending task · Only one task is marked `[IN PROGRESS]` at a time.
+
+---
+
+## Phase 0 — Environment & Project Discovery
+
+- [x] ~~T0.1 — Inspect Windows 10 toolchain, Git/GitHub auth, Docker, ADB, and Antigravity workspace~~
+- [x] ~~T0.2 — Audit Antigravity MCP servers (`artemis`, `context7`), Skills, and Hooks support~~
+- [x] ~~T0.3 — Inspect connected Realme GT Neo 3 (Android 14), Termux packages, PostgreSQL 18, Nginx, `portfolio.sh`, and Cloudflare Quick Tunnel~~
+- [x] ~~T0.4 — Research official Skills repositories and verify dependency compatibility via npm registry and Context7~~
+- [x] ~~T0.5 — Back up and clean obsolete Android/Termux apps, Harden PostgreSQL (`scram-sha-256`, `portfolio_app`, `portfolio_db`), investigate Phantom Process Killer, update `portfolio.sh` & Nginx~~
+- [x] ~~T0.6 — Back up and clean obsolete tracked files from `Valeras17/personal-developer-portfolio` preserving Git history and reusable safety hooks~~
+
+## Phase 1 — Product Specification
+
+- [x] ~~T1.1 — Author approved MVP product requirements, user workflows, NFRs, security & SEO criteria in `docs/PROJECT_SPEC.md`~~
+- [x] ~~T1.2 — Initialize AI-assisted engineering record (tools, audited Skills, Context7 lookups, conversation link slots) in `docs/AI_PROCESS.md`~~
+
+## Phase 2 — Design Research & Visual Specification
+
+- [x] ~~T2.1 — Apply `frontend-design`, `gemini-frontend-design`, and `web-design-guidelines` skills to define "Architectural Blueprint Light" visual direction, WCAG AA tokens, 3-size typography scale, breakpoints, and layouts in `docs/PROJECT_SPEC.md`~~
+
+## Phase 3 — Architecture & Project Foundation
+
+- [x] ~~T3.1 — Author `AGENTS.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/BUGS.md`, `docs/BACKLOG.md`, `docs/DEPLOYMENT.md`, and `docs/TASKS.md`~~
+- [x] ~~T3.2 — Configure npm workspaces monorepo (`packages/shared`, `apps/api`, `apps/web`), TypeScript, ESLint, Prettier, Vitest, `.gitignore`, `.env.example`, and `docker-compose.yml`~~
+- [x] ~~T3.3 — Scaffold minimal buildable `packages/shared`, `apps/api` (Express 5 + `/api/health`), `apps/web` (Next.js 16 standalone + design tokens), and `scripts/` templates~~
+- [x] ~~T3.4 — Run foundation typecheck, lint, unit tests, and production builds; verify Docker PostgreSQL connectivity; commit and push Phase 1–3 milestone~~
+
+## Phase 4 — Core Backend & Database
+
+- [ ] **[IN PROGRESS]** T4.1 — Implement PostgreSQL Drizzle schema (`owner_users`, `owner_recovery_codes`, `sessions`, `site_profile`, `skills`, `projects`, `media_assets`, `contact_messages`) and initial SQL migration (verify against Docker PG 18)
+- [ ] T4.2 — Implement Owner bootstrap CLI script, Argon2id password service, TOTP 2FA (`otplib`), and hashed single-use recovery codes with unit tests
+- [ ] T4.3 — Implement PostgreSQL session auth, CSRF protection, rate limiting, and `/api/auth/*` endpoints with Supertest integration tests
+- [ ] T4.4 — Implement public & admin `content` (profile, about, skills, SEO settings) and `projects` CRUD API modules with Zod validation and integration tests
+- [ ] T4.5 — Implement local `media` storage (magic-byte validation, safe filenames, upload/delete/order, CV upload) and `/media/:id` delivery with HTTP `Range` support + tests
+- [ ] T4.6 — Implement public `contact` submission and admin inbox CRUD API with rate limiting and integration tests
+- [ ] T4.7 — Implement isolated MongoDB Atlas `cloud-demo` module (status + CRUD + graceful unavailable fallback) with unit/integration tests
+
+## Phase 5 — Frontend & Public Experience
+
+- [ ] T5.1 — Implement shared visual design system (`Space Grotesk` + `IBM Plex Sans`, CSS tokens, responsive layout shell, accessible navigation header & footer)
+- [ ] T5.2 — Implement SSR Home (`/`), About (`/about`), and Skills (`/skills`) pages wired to live API
+- [ ] T5.3 — Implement Projects Gallery (`/projects`) with filter control and Project Detail (`/projects/[slug]`) with image gallery, HTML5 video player (Range seeking), and document links
+- [ ] T5.4 — Implement Contact (`/contact`) validated form and Resume/CV download page/link
+- [ ] T5.5 — Implement Technical SEO (`generateMetadata`, canonical URLs, Open Graph, JSON-LD Schema.org, dynamic `/sitemap.xml`, `/robots.txt`) and frontend component tests
+
+## Phase 6 — Administration Panel & Media UI
+
+- [ ] T6.1 — Implement `/admin/login` (password -> TOTP / recovery code flow) and protected `/admin` workspace layout with CSRF-aware API client
+- [ ] T6.2 — Implement Profile, About, SEO metadata, Skills, and CV management views in `/admin`
+- [ ] T6.3 — Implement Projects CRUD and Media Manager UI (image, short video, PDF uploads, alt text, reordering, preview, deletion)
+- [ ] T6.4 — Implement Contact Messages inbox UI and isolated MongoDB Atlas Cloud Demo CRUD UI
+
+## Phase 7 — Phone Production Environment (Realme GT Neo 3)
+
+- [ ] T7.1 — Finalize Windows -> Termux build & deploy script (`scripts/deployment/deploy-to-phone.ps1`) preserving native Android ARM64 backend dependencies
+- [ ] T7.2 — Deploy application to Realme GT Neo 3, apply Drizzle SQL migrations to `portfolio_db`, bootstrap Owner account + TOTP 2FA
+- [ ] T7.3 — Verify `portfolio.sh` start/stop menu, dependency ordering, readiness checks, duplicate-start guard, and clean restart via ADB/Termux
+- [ ] T7.4 — Verify end-to-end public access via Cloudflare Tunnel (SSR pages, API, admin login + 2FA, image/PDF/video Range playback, MongoDB Atlas live CRUD)
+
+## Phase 8 — Comprehensive Testing & QA (5 Mandatory Categories)
+
+- [ ] T8.1 — Run full functional test suite (unit, API integration, DB integration, Playwright E2E) and resolve any issues in `docs/BUGS.md`
+- [ ] T8.2 — Execute Lighthouse / Chrome DevTools audits across **Performance**, **Accessibility**, **Best Practices**, and **SEO**; fix defects and re-verify
+- [ ] T8.3 — Execute **Agentic Browsing** QA (AI browser agent navigating public flows) and **ARTEMIS** real-device mobile verification on Realme GT Neo 3
+- [ ] T8.4 — Produce complete evidence-backed `docs/QA_REPORT.md`
+
+## Phase 9 — Deployment Verification & Demonstration
+
+- [ ] T9.1 — Verify live Cloudflare deployment stability and capture annotated desktop + mobile screenshots
+- [ ] T9.2 — Record / prepare course demonstration video walkthrough covering public site, admin panel, 2FA, local media/video playback, PostgreSQL, MongoDB Atlas demo, and Termux server control
+
+## Phase 10 — GitHub Finalization & Course Submission
+
+- [ ] T10.1 — Final repository cleanup, complete `README.md` local installation/run guide, verify fresh-clone local execution
+- [ ] T10.2 — Complete `docs/AI_PROCESS.md` (insert shareable specification & development conversation links) and verify Product DoD + Assignment DoD
+- [ ] T10.3 — Push final verified milestone to `Valeras17/personal-developer-portfolio`, set status to `MVP COMPLETE / READY FOR SUBMISSION`, and stop

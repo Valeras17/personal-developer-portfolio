@@ -1,0 +1,138 @@
+# System Architecture — Personal Developer Portfolio
+
+**Architecture Style:** Modular Monolith (npm workspaces)  
+**Target Environments:** Windows 10 + Docker (Development) · Realme GT Neo 3 / Android 14 / Termux (Production) · Linux Portable
+
+---
+
+## 1. High-Level Topology
+
+```mermaid
+flowchart LR
+  Visitor["Visitor / Owner Browser"] --> CF["Cloudflare Tunnel (cloudflared)"]
+  subgraph Host["Production Host: Realme GT Neo 3 (Termux) / Linux"]
+    CF --> NG["Nginx Reverse Proxy 127.0.0.1:8081"]
+    NG -->|"/"| WEB["Next.js 16 Standalone 127.0.0.1:3000"]
+    NG -->|"/api/*"| API["Express 5 REST API 127.0.0.1:4000"]
+    NG -->|"/media/*"| API
+    WEB -->|"Server-side fetch (loopback)"| API
+    API --> PG[("PostgreSQL 18 127.0.0.1:5432")]
+    API --> FS["Local Filesystem (MEDIA_STORAGE_DIR)"]
+  end
+  API -.->|"Isolated optional module"| ATLAS[("MongoDB Atlas")]
+```
+
+### Single-Origin Routing Strategy
+
+Nginx listens on `127.0.0.1:8081` as the single entry point exposed to Cloudflare Tunnel:
+
+- `/api/*` -> `http://127.0.0.1:4000` (Express REST API)
+- `/media/*` -> `http://127.0.0.1:4000` (Express local file streaming with `Range` support)
+- `/*` -> `http://127.0.0.1:3000` (Next.js App Router public website and `/admin` UI)
+
+Because frontend, API, and media share one public origin, browser requests are **same-origin** (no fragile cross-origin cookie/CORS hacks needed when Quick Tunnel rotates its `*.trycloudflare.com` hostname).
+
+---
+
+## 2. Repository & Package Boundaries
+
+| Workspace                               | Responsibility                                                                                                                                                              | Constraints                                                                                                                                     |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/shared` (`@portfolio/shared`) | Shared DTO types, Zod schemas, shared constants (media limits, allowed MIME types, status enums).                                                                           | Pure TypeScript, zero runtime Node/DOM/DB side effects.                                                                                         |
+| `apps/api` (`@portfolio/api`)           | Express 5 REST API, authentication & 2FA, Drizzle PostgreSQL layer, isolated MongoDB Atlas client, local media storage & Range streaming, input validation, error handling. | Compiles to pure JS (`dist/`); production deps strictly Android ARM64 compatible (`pg`, `drizzle-orm`, `mongodb`, `otplib`, `@node-rs/argon2`). |
+| `apps/web` (`@portfolio/web`)           | Next.js 16 App Router SSR/SSG public portfolio, SEO (`metadata`, JSON-LD, `sitemap.xml`, `robots.txt`), and protected `/admin` UI consuming `/api/*`.                       | Built on Windows with `output: "standalone"`; never embeds database drivers or secrets.                                                         |
+
+---
+
+## 3. Backend Modular Structure & SOLID Design
+
+Inside `apps/api/src/`:
+
+```text
+src/
+├── config/          # Environment parsing & validation (Zod), immutable typed config
+├── db/              # PostgreSQL pool, Drizzle instance, schema, programmatic migrator
+├── infra/           # MongoDB Atlas optional client, filesystem storage adapter, logger
+├── middleware/      # Security headers, rate limiting, auth/session guard, CSRF, error handler
+├── modules/
+│   ├── health/      # GET /api/health (liveness & DB/Atlas readiness summary)
+│   ├── auth/        # Owner login, TOTP 2FA, recovery codes, sessions, logout
+│   ├── content/     # Profile, About, Skills, Homepage & SEO site settings
+│   ├── projects/    # Public catalog/detail + Owner CRUD, publishing, ordering
+│   ├── media/       # Secure uploads, magic-byte validation, metadata, Range streaming, CV
+│   ├── contact/     # Public contact form submission + Owner inbox management
+│   └── cloud-demo/  # Isolated MongoDB Atlas CRUD demonstration module
+├── app.ts           # Express application factory (testable via Supertest without listening)
+└── server.ts        # Process bootstrap, graceful shutdown on SIGTERM/SIGINT
+```
+
+### Practical SOLID Application
+
+- **Single Responsibility (SRP):** Routes handle HTTP wiring; controllers extract/serialize HTTP payloads; services encapsulate domain rules; repositories encapsulate Drizzle/MongoDB queries.
+- **Open/Closed (OCP):** Media validators and storage adapters accept configurable MIME/size policies without rewriting upload routes; domain modules mount cleanly on Express routers.
+- **Liskov Substitution (LSP):** Repository and storage interfaces allow substituting mock/in-memory implementations in unit tests without altering service behavior.
+- **Interface Segregation (ISP):** Separate read-only public query interfaces from administrative mutation services.
+- **Dependency Inversion (DIP):** Services depend on repository/storage contracts injected during app composition (`createApp(deps)`), making Supertest and unit testing deterministic without global singletons.
+
+---
+
+## 4. Database Responsibilities & Isolation
+
+### 4.1 PostgreSQL 18 (Primary Database — Local on Phone / Docker in Dev)
+
+- **Driver & ORM:** `pg` + `drizzle-orm/node-postgres` + `drizzle-kit` SQL migrations.
+- **Tables (implemented in Phase 4):**
+  - `owner_users` (single owner account, Argon2id password hash, encrypted/protected TOTP secret, 2FA enabled flag)
+  - `owner_recovery_codes` (hashed single-use recovery codes, used timestamp)
+  - `sessions` (server-side session storage via `connect-pg-simple` or Drizzle session table)
+  - `site_profile` (developer name, headline, summary, about markdown/text, contact email, social links, SEO defaults, active CV media reference)
+  - `skills` (category, name, proficiency/order)
+  - `projects` (slug, title, summary, purpose, challenges, implementation, technologies JSONB, repo URL, live URL, status `draft|published`, featured flag, sort order, timestamps)
+  - `media_assets` (UUID, project_id nullable for CV/profile, kind `image|video|document|cv`, storage key, original filename, verified MIME type, byte size, alt text, caption, sort order)
+  - `contact_messages` (sender name, email, subject, message, read flag, created timestamp)
+- **Security:** Bound strictly to `127.0.0.1:5432`; production `pg_hba.conf` enforces `scram-sha-256` on loopback TCP and `peer` for local Termux socket admin; non-superuser application role `portfolio_app`.
+
+### 4.2 MongoDB Atlas (Isolated Cloud Database Integration)
+
+- **Purpose:** Satisfies the required additional cloud database demonstration with real CRUD operations in the admin panel (`/admin/cloud-demo`, API `/api/admin/cloud-demo/*`).
+- **Collection:** Dedicated collection `portfolio_cloud_demo_entries` (fields: `_id`, `title`, `category`, `notes`, `createdAt`, `updatedAt`).
+- **Strict Isolation:**
+  - Zero foreign keys or synchronization with PostgreSQL.
+  - Configured via optional `MONGODB_URI` with bounded timeouts (`serverSelectionTimeoutMS: 5000`, `connectTimeoutMS: 5000`, `maxPoolSize: 5`).
+  - If `MONGODB_URI` is unset or Atlas is unreachable, `/api/admin/cloud-demo/status` returns `{ configured, available: false, message }`, all PostgreSQL-backed public and admin features remain 100% operational.
+
+---
+
+## 5. Local Media Storage & Streaming Boundaries
+
+- Files are stored outside the repository under `MEDIA_STORAGE_DIR` (e.g., `~/portfolio/data/media` on phone, `./.local-data/media` gitignored in dev).
+- **Upload pipeline:**
+  1. Authenticated Owner + valid CSRF token required.
+  2. `multer` streams/buffers within strict configurable size limits (Image <= 10 MB, Document/CV <= 20 MB, Demo Video <= 50 MB).
+  3. Server inspects magic bytes (binary signature) to verify actual MIME type against allowlist (`image/jpeg`, `image/png`, `image/webp`, `video/mp4`, `video/webm`, `application/pdf`).
+  4. Stored under generated UUID filename with sanitized extension; normalized path verified with `path.resolve` prefix check to eliminate path traversal.
+  5. Metadata saved in PostgreSQL `media_assets`; orphan file cleaned up on DB failure.
+- **Delivery pipeline (`/media/:id`):**
+  - Looks up metadata in PostgreSQL; unpublished project media is blocked for unauthenticated visitors.
+  - Sets `X-Content-Type-Options: nosniff` and safe `Content-Disposition` (`inline` for images/videos/PDF preview, optional `?download=1` attachment for CV/documents).
+  - Supports RFC 7233 HTTP `Range` requests (`Accept-Ranges: bytes`, `206 Partial Content`, `Content-Range`) for reliable browser video seeking through Nginx (`proxy_buffering off`) and Cloudflare Tunnel.
+
+---
+
+## 6. Security Architecture Summary
+
+- **Auth & Sessions:** Single Owner account seeded via CLI bootstrap script (no public signup). Argon2id password verification -> TOTP 6-digit verification (or single-use hashed recovery code) -> session regeneration to prevent fixation -> `HttpOnly`, `SameSite=Lax`, `Secure` (when `TRUST_PROXY=true` / HTTPS) cookie.
+- **CSRF:** Synchronizer token pattern (token bound to session, verified via `X-CSRF-Token` header on all `POST`/`PUT`/`PATCH`/`DELETE` admin routes).
+- **Rate Limiting:** Dedicated `express-rate-limit` tiers for login/2FA (strict), contact form (moderate), and general API traffic.
+- **HTTP Headers:** `helmet` with explicit CSP-friendly defaults, `X-Frame-Options`, `Referrer-Policy`, `X-Content-Type-Options: nosniff`.
+- **Error Handling:** Centralized Express error middleware maps Zod/domain errors to structured JSON `{ error: { code, message, details? } }` and logs stack traces server-side only.
+
+---
+
+## 7. Build & Android ARM64 Compatibility Strategy
+
+Verified during Phase 0 via npm registry and Context7:
+
+- **Next.js 16 SWC constraint:** `@next/swc-android-arm64` was discontinued after Next.js 13.2.4. Therefore, `apps/web` is built on Windows (`output: "standalone"`, `images: { unoptimized: true }` to avoid incompatible native `sharp` binaries on Android ARM64), and only the standalone pure-JS bundle + `.next/static` + `public` are deployed to Termux.
+- **Express API:** Compiled from TypeScript to JS on Windows (`tsc`); production dependencies installed natively on Termux (`npm ci --omit=dev`) so ARM64-compatible packages (`@node-rs/argon2-android-arm64`, pure-JS `pg`, `drizzle-orm`, `mongodb`, `otplib`) match the Android Node 24 ABI (`modules=137`).
+- **Dynamic Public URL:** `PUBLIC_SITE_URL` is injected via environment/runtime configuration so canonical URLs, Open Graph tags, `sitemap.xml`, and `robots.txt` work identically under Quick Tunnel (`*.trycloudflare.com`) now and a custom domain later without code changes.
