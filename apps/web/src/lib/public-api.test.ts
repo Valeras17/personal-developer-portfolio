@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  formatFileSize,
   getFeaturedProjects,
   getPublicAbout,
   getPublicProfile,
+  getPublicProjectBySlug,
+  getPublicProjects,
   getPublicSkills,
 } from "./public-api";
 
@@ -95,5 +98,37 @@ describe("public-api server-side fetcher", () => {
     expect(
       await getFeaturedProjects({ fetchImpl: malformed, baseUrl: "http://127.0.0.1:4000" }),
     ).toEqual({ ok: false, reason: "invalid_response" });
+  });
+
+  it("distinguishes project 404/invalid slug from backend 503 unavailability and formats file sizes", async () => {
+    const notFoundFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(mockJsonResponse({ error: { code: "NOT_FOUND" } }, 404));
+
+    expect(
+      await getPublicProjectBySlug("missing-project", {
+        fetchImpl: notFoundFetch,
+        baseUrl: "http://127.0.0.1:4000",
+      }),
+    ).toEqual({ ok: false, reason: "not_found" });
+
+    // Invalid slug format fails fast as not_found without calling backend
+    const spyFetch = vi.fn<typeof fetch>();
+    expect(
+      await getPublicProjectBySlug("../invalid/slug", {
+        fetchImpl: spyFetch,
+        baseUrl: "http://127.0.0.1:4000",
+      }),
+    ).toEqual({ ok: false, reason: "not_found" });
+    expect(spyFetch).not.toHaveBeenCalled();
+
+    const downFetch = vi.fn<typeof fetch>().mockResolvedValue(mockJsonResponse({}, 503));
+    expect(
+      await getPublicProjects({ fetchImpl: downFetch, baseUrl: "http://127.0.0.1:4000" }),
+    ).toEqual({ ok: false, reason: "unavailable" });
+
+    expect(formatFileSize(512)).toBe("512 B");
+    expect(formatFileSize(2048)).toBe("2.0 KB");
+    expect(formatFileSize(1_572_864)).toBe("1.5 MB");
   });
 });

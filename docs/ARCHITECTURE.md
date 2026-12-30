@@ -76,7 +76,7 @@ src/
 
 ---
 
-## 3.1 Frontend Modular Structure (`apps/web/src/` — Established in T5.1–T5.2)
+## 3.1 Frontend Modular Structure (`apps/web/src/` — Established in T5.1–T5.3)
 
 ```text
 apps/web/src/
@@ -88,20 +88,21 @@ apps/web/src/
 │   └── navigation.ts        # Public navigation registry with progressive Phase 5 activation guard
 ├── components/
 │   ├── layout/              # Reusable Container, SiteHeader, SiteFooter, SiteShell + RTL tests
-│   └── public/              # Server-rendered StateNotice (empty/unavailable) & SocialLinksList
+│   ├── public/              # Server-rendered StateNotice (empty/unavailable), SocialLinksList, PageLoading
+│   └── projects/            # ProjectsFilterGallery (technology filter) & ProjectImageGallery (keyboard lightbox)
 └── app/
     ├── globals.css          # Base reset, typography, layout primitives, responsive & reduced-motion CSS
     ├── layout.tsx           # RootLayout: next/font/google (Space Grotesk + IBM Plex Sans), metadata, SkipLink
     └── (public)/
         ├── layout.tsx       # Public route group wrapping public routes in SiteShell with live profile title
-        ├── loading.tsx      # Accessible low-motion route loading state
         ├── error.tsx        # Safe error boundary without leaking raw errors or stack traces
         ├── page.tsx         # SSR Home (/) — /api/profile, /api/projects?featured=true, /api/skills
-        ├── about/page.tsx   # SSR About (/about) — /api/about
-        └── skills/page.tsx  # SSR Skills (/skills) — /api/skills
+        ├── about/           # SSR About (/about) + route-scoped loading.tsx
+        ├── skills/          # SSR Skills (/skills) + route-scoped loading.tsx
+        └── projects/        # SSR Projects Gallery (/projects) & Detail (/projects/[slug] + not-found.tsx)
 ```
 
-Using the `(public)` App Router route group keeps the public header/footer cleanly separated from the upcoming `/admin` sidebar workspace (Phase 6), while sharing fonts, tokens, and skip navigation through `RootLayout`. All dynamic public routes use `export const dynamic = "force-dynamic"` with `cache: "no-store"` over loopback `INTERNAL_API_URL`, deduplicated per request via React `cache()` across `generateMetadata()`, layout, and page Server Components.
+Using the `(public)` App Router route group keeps the public header/footer cleanly separated from the upcoming `/admin` sidebar workspace (Phase 6), while sharing fonts, tokens, and skip navigation through `RootLayout`. All dynamic public routes use `export const dynamic = "force-dynamic"` with `cache: "no-store"` over loopback `INTERNAL_API_URL`, deduplicated per request via React `cache()` across `generateMetadata()`, layout, and page Server Components. Loading boundaries (`loading.tsx`) are scoped to non-404 segments (`/about`, `/skills`) rather than wrapping `/projects/[slug]`, ensuring unknown or unpublished project slugs return a genuine HTTP `404` status alongside the segment `not-found.tsx` UI instead of a streamed soft-404.
 
 ---
 

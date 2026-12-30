@@ -100,7 +100,10 @@ export default async function HomePage() {
             )}
 
             <div className="action-row">
-              <Link href="/about" className="btn-primary">
+              <Link href="/projects" className="btn-primary">
+                View projects
+              </Link>
+              <Link href="/about" className="btn-secondary">
                 Read about
               </Link>
               <Link href="/skills" className="btn-secondary">
@@ -120,6 +123,10 @@ export default async function HomePage() {
         <Container className="page-section">
           <div className="section-header">
             <h2 id="featured-projects-heading">Featured projects</h2>
+            <Link href="/projects" className="inline-action-link">
+              <span>View all projects</span>
+              <span aria-hidden="true">→</span>
+            </Link>
           </div>
 
           {!featuredResult.ok ? (
@@ -143,7 +150,11 @@ export default async function HomePage() {
                 return (
                   <li key={project.id} className="featured-item">
                     {primaryImage && (
-                      <div className="featured-item__media">
+                      <Link
+                        href={`/projects/${project.slug}`}
+                        className="featured-item__media"
+                        aria-label={`View project ${project.title}`}
+                      >
                         <img
                           src={`/media/${primaryImage.id}`}
                           alt={primaryImage.altText || project.title}
@@ -151,40 +162,49 @@ export default async function HomePage() {
                           decoding="async"
                           className="featured-item__image"
                         />
-                      </div>
+                      </Link>
                     )}
                     <div className="featured-item__body">
-                      <h3 className="featured-item__title">{project.title}</h3>
+                      <h3 className="featured-item__title">
+                        <Link
+                          href={`/projects/${project.slug}`}
+                          className="project-card__title-link"
+                        >
+                          {project.title}
+                        </Link>
+                      </h3>
                       <p className="featured-item__summary">{project.summary}</p>
                       {project.technologies.length > 0 && (
                         <p className="featured-item__tech">{project.technologies.join(" · ")}</p>
                       )}
-                      {(project.repoUrl || project.liveUrl) && (
-                        <div className="featured-item__links">
-                          {project.liveUrl && (
-                            <a
-                              href={project.liveUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-action-link"
-                            >
-                              <span>Live demo</span>
-                              <span aria-hidden="true">↗</span>
-                            </a>
-                          )}
-                          {project.repoUrl && (
-                            <a
-                              href={project.repoUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-action-link"
-                            >
-                              <span>Source repository</span>
-                              <span aria-hidden="true">↗</span>
-                            </a>
-                          )}
-                        </div>
-                      )}
+                      <div className="featured-item__links">
+                        <Link href={`/projects/${project.slug}`} className="inline-action-link">
+                          <span>View project</span>
+                          <span aria-hidden="true">→</span>
+                        </Link>
+                        {project.liveUrl && (
+                          <a
+                            href={project.liveUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-action-link"
+                          >
+                            <span>Live demo</span>
+                            <span aria-hidden="true">↗</span>
+                          </a>
+                        )}
+                        {project.repoUrl && (
+                          <a
+                            href={project.repoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-action-link"
+                          >
+                            <span>Source repository</span>
+                            <span aria-hidden="true">↗</span>
+                          </a>
+                        )}
+                      </div>
                     </div>
                   </li>
                 );

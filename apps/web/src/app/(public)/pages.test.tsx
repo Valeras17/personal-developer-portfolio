@@ -157,6 +157,14 @@ describe("SSR Public Pages (Home, About, Skills)", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Elena Vance" })).toBeInTheDocument();
     expect(screen.getByText("Full-Stack Systems Engineer")).toBeInTheDocument();
     expect(screen.getByText("Tallinn, Estonia")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View projects" })).toHaveAttribute(
+      "href",
+      "/projects",
+    );
+    expect(screen.getByRole("link", { name: "View all projects" })).toHaveAttribute(
+      "href",
+      "/projects",
+    );
     expect(screen.getByRole("link", { name: "Read about" })).toHaveAttribute("href", "/about");
     expect(screen.getByRole("link", { name: "Explore skills" })).toHaveAttribute("href", "/skills");
     expect(screen.getByRole("link", { name: "Download resume" })).toHaveAttribute(
@@ -164,7 +172,14 @@ describe("SSR Public Pages (Home, About, Skills)", () => {
       "/media/11111111-1111-4111-8111-111111111111?download=1",
     );
 
-    expect(screen.getByText("Edge Portfolio Runtime")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Edge Portfolio Runtime" })).toHaveAttribute(
+      "href",
+      "/projects/edge-portfolio",
+    );
+    expect(screen.getByRole("link", { name: "View project" })).toHaveAttribute(
+      "href",
+      "/projects/edge-portfolio",
+    );
     expect(screen.getByAltText("Portfolio architecture overview")).toHaveAttribute(
       "src",
       "/media/22222222-2222-4222-8222-222222222222",

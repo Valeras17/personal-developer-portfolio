@@ -37,7 +37,7 @@ describe("Shared layout shell and navigation components", () => {
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
   });
 
-  it("renders brand identity, active Home/About/Skills links, and accessible placeholder links for unimplemented Phase 5 routes", () => {
+  it("renders brand identity, active Home/Projects/About/Skills links, and placeholder links for Contact/Resume", () => {
     render(<SiteHeader />);
 
     const brandLink = screen.getByRole("link", { name: "Personal Developer Portfolio" });
@@ -48,13 +48,16 @@ describe("Shared layout shell and navigation components", () => {
     expect(homeLink).toHaveAttribute("href", "/");
     expect(homeLink).toHaveAttribute("aria-current", "page");
 
+    const projectsLink = within(primaryNav).getByRole("link", { name: "Projects" });
+    expect(projectsLink).toHaveAttribute("href", "/projects");
+
     const aboutLink = within(primaryNav).getByRole("link", { name: "About" });
     expect(aboutLink).toHaveAttribute("href", "/about");
 
     const skillsLink = within(primaryNav).getByRole("link", { name: "Skills" });
     expect(skillsLink).toHaveAttribute("href", "/skills");
 
-    for (const label of ["Projects", "Contact", "Resume"]) {
+    for (const label of ["Contact", "Resume"]) {
       const placeholder = within(primaryNav).getByRole("link", { name: label });
       expect(placeholder).toHaveAttribute("aria-disabled", "true");
       expect(placeholder).not.toHaveAttribute("href");

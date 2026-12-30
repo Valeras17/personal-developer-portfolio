@@ -1,6 +1,6 @@
 import { Container } from "@/components/layout";
 
-export default function PublicLoading() {
+export function PageLoading() {
   return (
     <Container as="section" className="page-loading" aria-busy="true">
       <div className="loading-line loading-line--title" aria-hidden="true" />
