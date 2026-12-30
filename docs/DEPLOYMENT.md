@@ -70,10 +70,15 @@ Runs PostgreSQL `18-alpine` bound strictly to `127.0.0.1:${POSTGRES_PORT:-5435}:
 ## 4. Nginx Reverse Proxy & Cloudflare Tunnel
 
 - **Nginx (`$PREFIX/etc/nginx/conf.d/portfolio.conf`):** Listens on `127.0.0.1:8081`, `client_max_body_size 64M`:
-  - `/api/` -> `http://127.0.0.1:4000`
+  - `/api/` -> `http://127.0.0.1:4000` (forwards `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`)
   - `/media/` -> `http://127.0.0.1:4000` (passes `Range` and `If-Range` headers with `proxy_buffering off`)
   - `/` -> `http://127.0.0.1:3000`
-- **Cloudflare Tunnel (`cloudflared`):** Currently configured for Quick Tunnel (`cloudflared tunnel --url http://127.0.0.1:8081`), producing a temporary `https://*.trycloudflare.com` URL on each start.
+- **Production Cookie & Proxy Environment Settings (`~/portfolio/config/.env`):**
+  - `NODE_ENV=production` — enforces `COOKIE_SECURE=true` (setting `COOKIE_SECURE=false` in production fails fast at startup), `SESSION_SECRET >= 32` chars, and `CSRF_SECRET >= 32` chars.
+  - `TRUST_PROXY_HOPS=2` (behind Cloudflare Tunnel + local Termux Nginx so Express resolves client IP safely without trusting arbitrary client-forged `X-Forwarded-For` hops; use `0` in direct local dev and `1` behind a single local reverse proxy).
+  - `COOKIE_SAMESITE=lax`, `SESSION_COOKIE_NAME=portfolio_session`, `SESSION_TTL_HOURS=24`.
+  - **Note on Rate Limiting:** Auth rate limiters use in-memory process-local counters (no Redis in MVP), which suits the single-process Termux deployment; counters reset if Express restarts.
+- **Cloudflare Tunnel (`cloudflared`):** Currently configured for Quick Tunnel (`cloudflared tunnel --url http://127.0.0.1:8081`), producing a temporary `https://*.trycloudflare.com` URL on each start. Because Next.js and Express share one origin behind Nginx, session cookies and CSRF `Origin` checks work seamlessly on dynamic `*.trycloudflare.com` origins as well as future custom domains.
   - **Future custom domain support:** `portfolio.sh` already checks for `CLOUDFLARE_TUNNEL_TOKEN` in `~/portfolio/config/.env` to switch seamlessly to a persistent Named Tunnel without modifying application code.
 
 ---

@@ -1,9 +1,14 @@
 import "dotenv/config";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config/env.js";
+import { createDb, type DatabaseHandle } from "./db/client.js";
 
 const config = loadConfig();
-const app = createApp(config);
+const dbHandle: DatabaseHandle | undefined = config.DATABASE_URL
+  ? createDb(config.DATABASE_URL)
+  : undefined;
+
+const app = createApp(config, dbHandle ? { db: dbHandle.db } : {});
 
 const server = app.listen(config.API_PORT, config.API_HOST, () => {
   console.log(
@@ -13,8 +18,14 @@ const server = app.listen(config.API_PORT, config.API_HOST, () => {
 
 function shutdown(signal: string): void {
   console.log(`[portfolio-api] received ${signal}, closing HTTP server...`);
-  server.close(() => {
-    process.exit(0);
+  server.close(async () => {
+    try {
+      if (dbHandle) {
+        await dbHandle.close();
+      }
+    } finally {
+      process.exit(0);
+    }
   });
 }
 
