@@ -23,6 +23,7 @@ next-env.d.ts
 logs/
 *.log
 *.sql
+!apps/api/drizzle/**/*.sql
 *.tar.gz
 *.bundle
 

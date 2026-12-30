@@ -1,7 +1,7 @@
 # Development Execution Plan — Personal Developer Portfolio
 
-**Project Status:** `PHASE 3 COMPLETE — READY FOR PHASE 4`  
-**Active Task:** `T4.1 — Implement PostgreSQL Drizzle schema and initial SQL migration`
+**Project Status:** `IN PROGRESS — PHASE 4 (CORE BACKEND & DATABASE)`  
+**Active Task:** `T4.2 — Implement Owner bootstrap CLI script, Argon2id password service, TOTP 2FA (otplib), and hashed single-use recovery codes with unit tests`
 
 > Legend: `- [x] ~~Completed task~~` · `- [ ]` Pending task · Only one task is marked `[IN PROGRESS]` at a time.
 
@@ -34,8 +34,8 @@
 
 ## Phase 4 — Core Backend & Database
 
-- [ ] **[IN PROGRESS]** T4.1 — Implement PostgreSQL Drizzle schema (`owner_users`, `owner_recovery_codes`, `sessions`, `site_profile`, `skills`, `projects`, `media_assets`, `contact_messages`) and initial SQL migration (verify against Docker PG 18)
-- [ ] T4.2 — Implement Owner bootstrap CLI script, Argon2id password service, TOTP 2FA (`otplib`), and hashed single-use recovery codes with unit tests
+- [x] ~~T4.1 — Implement PostgreSQL Drizzle schema (`owner_users`, `owner_recovery_codes`, `sessions`, `site_profile`, `skills`, `projects`, `media_assets`, `contact_messages`) and initial SQL migration (verify against Docker PG 18)~~ _(Verified 2026-12-30: `0000_initial_schema.sql` applied cleanly & idempotently to Docker PG 18 on `127.0.0.1:5435`, 15/15 tests including 4 live PG 18 integration tests passed, lint/typecheck/format/build OK)_
+- [ ] **[IN PROGRESS]** T4.2 — Implement Owner bootstrap CLI script, Argon2id password service, TOTP 2FA (`otplib`), and hashed single-use recovery codes with unit tests
 - [ ] T4.3 — Implement PostgreSQL session auth, CSRF protection, rate limiting, and `/api/auth/*` endpoints with Supertest integration tests
 - [ ] T4.4 — Implement public & admin `content` (profile, about, skills, SEO settings) and `projects` CRUD API modules with Zod validation and integration tests
 - [ ] T4.5 — Implement local `media` storage (magic-byte validation, safe filenames, upload/delete/order, CV upload) and `/media/:id` delivery with HTTP `Range` support + tests

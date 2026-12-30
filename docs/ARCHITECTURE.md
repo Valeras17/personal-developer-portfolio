@@ -80,16 +80,16 @@ src/
 
 ### 4.1 PostgreSQL 18 (Primary Database — Local on Phone / Docker in Dev)
 
-- **Driver & ORM:** `pg` + `drizzle-orm/node-postgres` + `drizzle-kit` SQL migrations.
-- **Tables (implemented in Phase 4):**
-  - `owner_users` (single owner account, Argon2id password hash, encrypted/protected TOTP secret, 2FA enabled flag)
-  - `owner_recovery_codes` (hashed single-use recovery codes, used timestamp)
-  - `sessions` (server-side session storage via `connect-pg-simple` or Drizzle session table)
-  - `site_profile` (developer name, headline, summary, about markdown/text, contact email, social links, SEO defaults, active CV media reference)
-  - `skills` (category, name, proficiency/order)
-  - `projects` (slug, title, summary, purpose, challenges, implementation, technologies JSONB, repo URL, live URL, status `draft|published`, featured flag, sort order, timestamps)
-  - `media_assets` (UUID, project_id nullable for CV/profile, kind `image|video|document|cv`, storage key, original filename, verified MIME type, byte size, alt text, caption, sort order)
-  - `contact_messages` (sender name, email, subject, message, read flag, created timestamp)
+- **Driver & ORM:** `pg` + `drizzle-orm/node-postgres` + `drizzle-kit` SQL migrations (`apps/api/src/db/schema.ts`, `apps/api/drizzle/0000_initial_schema.sql`, programmatic migrator in `apps/api/src/db/migrator.ts`).
+- **Tables (implemented & verified in T4.1):**
+  - `owner_users` (UUID PK, unique `username`/`email`, Argon2id `password_hash`, protected `totp_secret_encrypted`, `totp_enabled`, timestamps)
+  - `owner_recovery_codes` (UUID PK, FK `owner_user_id -> owner_users.id ON DELETE CASCADE`, unique `code_hash`, `used_at`, `created_at`)
+  - `sessions` (UUID PK, FK `owner_user_id -> owner_users.id ON DELETE CASCADE`, unique `token_hash`, `csrf_secret`, `two_factor_verified`, `ip_address`, `user_agent`, `expires_at`, `revoked_at`, `last_seen_at`, `created_at`)
+  - `site_profile` (UUID PK, singleton enforced via `singleton_key = 'default'` CHECK + unique index, profile/about/contact/social JSONB/SEO defaults, nullable FKs `og_image_media_id` and `active_cv_media_id -> media_assets.id ON DELETE SET NULL`)
+  - `skills` (UUID PK, unique `(category, name)`, `proficiency`, non-negative `sort_order`, timestamps)
+  - `projects` (UUID PK, unique `slug`, title/summary/purpose/challenges/implementation, `technologies` JSONB, `repo_url`, `live_url`, `project_status` enum `draft|published`, `featured`, non-negative `sort_order`, `published_at`, timestamps)
+  - `media_assets` (UUID PK, nullable FK `project_id -> projects.id ON DELETE CASCADE`, `media_kind` enum `image|video|document|cv`, unique `storage_key`, `original_filename`, `mime_type`, non-negative `size_bytes`, `alt_text`, `caption`, non-negative `sort_order`, timestamps)
+  - `contact_messages` (UUID PK, `sender_name`, `sender_email`, `subject`, `message`, `is_read`, `read_at`, `created_at`)
 - **Security:** Bound strictly to `127.0.0.1:5432`; production `pg_hba.conf` enforces `scram-sha-256` on loopback TCP and `peer` for local Termux socket admin; non-superuser application role `portfolio_app`.
 
 ### 4.2 MongoDB Atlas (Isolated Cloud Database Integration)
