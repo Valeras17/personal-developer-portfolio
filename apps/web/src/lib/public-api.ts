@@ -37,6 +37,12 @@ export interface PublicProjectDetailResponse {
   project: PublicProjectDetailDto;
 }
 
+export interface PublicCvFileInfo {
+  filename: string | null;
+  sizeBytes: number | null;
+  contentType: string | null;
+}
+
 export type ApiFetchResult<T> =
   { ok: true; data: T } | { ok: false; reason: "not_found" | "unavailable" | "invalid_response" };
 
@@ -169,6 +175,67 @@ export async function getPublicProjectBySlug(
   );
 }
 
+export function parseFilenameFromContentDisposition(header: string | null): string | null {
+  if (!header) return null;
+  const utf8Match = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header);
+  if (utf8Match?.[1]) {
+    try {
+      const decoded = decodeURIComponent(utf8Match[1].trim());
+      if (decoded.length > 0) return decoded;
+    } catch {
+      // Fallback to quoted ASCII filename below.
+    }
+  }
+  const asciiMatch = /filename\s*=\s*"([^"]+)"/i.exec(header);
+  if (asciiMatch?.[1] && asciiMatch[1].trim().length > 0) {
+    return asciiMatch[1].trim();
+  }
+  return null;
+}
+
+export async function getPublicCvFileInfo(
+  mediaId: string,
+  options: ApiFetchOptions = {},
+): Promise<ApiFetchResult<PublicCvFileInfo>> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const baseUrl = (options.baseUrl ?? getInternalApiUrl()).replace(/\/+$/, "");
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+
+  try {
+    const response = await fetchImpl(`${baseUrl}/media/${encodeURIComponent(mediaId)}`, {
+      method: "HEAD",
+      cache: "no-store",
+      signal:
+        typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+          ? AbortSignal.timeout(timeoutMs)
+          : undefined,
+    });
+
+    if (response.status === 404) {
+      return { ok: false, reason: "not_found" };
+    }
+    if (!response.ok) {
+      return { ok: false, reason: "unavailable" };
+    }
+
+    const contentLengthRaw = response.headers.get("content-length");
+    const parsedLength =
+      contentLengthRaw !== null ? Number.parseInt(contentLengthRaw, 10) : Number.NaN;
+    const sizeBytes = Number.isFinite(parsedLength) && parsedLength >= 0 ? parsedLength : null;
+
+    return {
+      ok: true,
+      data: {
+        filename: parseFilenameFromContentDisposition(response.headers.get("content-disposition")),
+        sizeBytes,
+        contentType: response.headers.get("content-type"),
+      },
+    };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
 export function formatFileSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return "";
   if (bytes < 1024) return `${bytes} B`;
@@ -189,3 +256,4 @@ export const getCachedPublicSkills = cache(() => getPublicSkills());
 export const getCachedFeaturedProjects = cache(() => getFeaturedProjects());
 export const getCachedPublicProjects = cache(() => getPublicProjects());
 export const getCachedPublicProjectBySlug = cache((slug: string) => getPublicProjectBySlug(slug));
+export const getCachedPublicCvFileInfo = cache((mediaId: string) => getPublicCvFileInfo(mediaId));

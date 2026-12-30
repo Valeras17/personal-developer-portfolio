@@ -1474,6 +1474,223 @@ button {
 }
 
 /* ==========================================================================
+   Contact Page, Accessible Form & Resume/CV Sheet (T5.4)
+   ========================================================================== */
+
+.connect-band__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.contact-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-8);
+}
+
+@media (min-width: 1024px) {
+  .contact-layout {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr);
+    align-items: start;
+    gap: var(--space-10);
+  }
+}
+
+.contact-details {
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.contact-details__heading,
+.contact-form-panel__heading {
+  font-size: var(--text-section);
+  font-weight: var(--weight-semibold);
+}
+
+.contact-form-panel {
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+@media (min-width: 640px) {
+  .contact-form-panel {
+    padding: var(--space-8);
+  }
+}
+
+.contact-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.form-required-note {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.form-banner {
+  border: var(--border-hairline);
+  border-left-width: 3px;
+  border-radius: var(--radius-sm);
+  padding: var(--space-4);
+}
+
+.form-banner--success {
+  background-color: var(--color-success-soft);
+  border-color: var(--color-success);
+  color: var(--color-text-primary);
+}
+
+.form-banner--error {
+  background-color: var(--color-danger-soft);
+  border-color: var(--color-danger);
+  color: var(--color-text-primary);
+}
+
+.form-banner__text {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.form-label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.form-input,
+.form-textarea {
+  width: 100%;
+  font-family: var(--font-family-body);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--color-text-primary);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.form-input {
+  min-height: var(--touch-target-min);
+}
+
+.form-textarea {
+  resize: vertical;
+  min-height: 8.5rem;
+}
+
+.form-input:hover,
+.form-textarea:hover {
+  border-color: var(--color-text-secondary);
+}
+
+.form-input[aria-invalid="true"],
+.form-textarea[aria-invalid="true"] {
+  border-color: var(--color-danger);
+  background-color: #fffbfb;
+}
+
+.form-input:disabled,
+.form-textarea:disabled {
+  background-color: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.form-hint {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.form-error {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-danger);
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.btn-primary:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Visually hidden off-screen honeypot (invisible to humans & skipped by assistive tech via aria-hidden + tabIndex=-1) */
+.contact-honeypot {
+  position: absolute;
+  left: -9999px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* CV / Resume Sheet */
+.cv-empty-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.cv-sheet {
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 44rem;
+}
+
+@media (min-width: 640px) {
+  .cv-sheet {
+    padding: var(--space-8);
+  }
+}
+
+.cv-sheet__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.cv-sheet__title {
+  font-size: var(--text-section);
+  font-weight: var(--weight-semibold);
+  word-break: break-word;
+}
+
+.cv-sheet__meta {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.cv-sheet__description {
+  font-size: var(--text-body);
+  color: var(--color-text-secondary);
+}
+
+/* ==========================================================================
    Reduced Motion Preference
    ========================================================================== */
 

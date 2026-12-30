@@ -110,9 +110,9 @@ export default async function HomePage() {
                 Explore skills
               </Link>
               {profile.hasCv && profile.activeCvMediaId && (
-                <a href={`/media/${profile.activeCvMediaId}?download=1`} className="btn-secondary">
-                  Download resume
-                </a>
+                <Link href="/cv" className="btn-secondary">
+                  View resume
+                </Link>
               )}
             </div>
           </>
@@ -273,7 +273,12 @@ export default async function HomePage() {
                   </p>
                 )}
               </div>
-              <SocialLinksList links={profile.socialLinks} />
+              <div className="connect-band__actions">
+                <Link href="/contact" className="btn-primary">
+                  Contact
+                </Link>
+                <SocialLinksList links={profile.socialLinks} />
+              </div>
             </div>
           </Container>
         </section>

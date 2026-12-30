@@ -22,8 +22,8 @@ export const PUBLIC_NAV_ITEMS: readonly PublicNavItem[] = [
   { id: "projects", label: "Projects", href: "/projects", implemented: true },
   { id: "about", label: "About", href: "/about", implemented: true },
   { id: "skills", label: "Skills", href: "/skills", implemented: true },
-  { id: "contact", label: "Contact", href: "/contact", implemented: false, plannedTask: "T5.4" },
-  { id: "resume", label: "Resume", href: "/cv", implemented: false, plannedTask: "T5.4" },
+  { id: "contact", label: "Contact", href: "/contact", implemented: true },
+  { id: "resume", label: "Resume", href: "/cv", implemented: true },
 ];
 
 export function isNavItemActive(pathname: string | null, href: string): boolean {

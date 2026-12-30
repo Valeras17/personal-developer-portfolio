@@ -37,7 +37,7 @@ describe("Shared layout shell and navigation components", () => {
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
   });
 
-  it("renders brand identity, active Home/Projects/About/Skills links, and placeholder links for Contact/Resume", () => {
+  it("renders brand identity and all six active public navigation links", () => {
     render(<SiteHeader />);
 
     const brandLink = screen.getByRole("link", { name: "Personal Developer Portfolio" });
@@ -48,20 +48,36 @@ describe("Shared layout shell and navigation components", () => {
     expect(homeLink).toHaveAttribute("href", "/");
     expect(homeLink).toHaveAttribute("aria-current", "page");
 
-    const projectsLink = within(primaryNav).getByRole("link", { name: "Projects" });
-    expect(projectsLink).toHaveAttribute("href", "/projects");
+    expect(within(primaryNav).getByRole("link", { name: "Projects" })).toHaveAttribute(
+      "href",
+      "/projects",
+    );
+    expect(within(primaryNav).getByRole("link", { name: "About" })).toHaveAttribute(
+      "href",
+      "/about",
+    );
+    expect(within(primaryNav).getByRole("link", { name: "Skills" })).toHaveAttribute(
+      "href",
+      "/skills",
+    );
+    expect(within(primaryNav).getByRole("link", { name: "Contact" })).toHaveAttribute(
+      "href",
+      "/contact",
+    );
+    expect(within(primaryNav).getByRole("link", { name: "Resume" })).toHaveAttribute("href", "/cv");
+  });
 
-    const aboutLink = within(primaryNav).getByRole("link", { name: "About" });
-    expect(aboutLink).toHaveAttribute("href", "/about");
+  it("renders accessible non-navigable placeholder links when an item is marked unimplemented", () => {
+    const customItems: PublicNavItem[] = [
+      { id: "home", label: "Home", href: "/", implemented: true },
+      { id: "resume", label: "Resume", href: "/cv", implemented: false },
+    ];
+    render(<SiteHeader items={customItems} />);
 
-    const skillsLink = within(primaryNav).getByRole("link", { name: "Skills" });
-    expect(skillsLink).toHaveAttribute("href", "/skills");
-
-    for (const label of ["Contact", "Resume"]) {
-      const placeholder = within(primaryNav).getByRole("link", { name: label });
-      expect(placeholder).toHaveAttribute("aria-disabled", "true");
-      expect(placeholder).not.toHaveAttribute("href");
-    }
+    const primaryNav = screen.getByRole("navigation", { name: "Primary navigation" });
+    const placeholder = within(primaryNav).getByRole("link", { name: "Resume" });
+    expect(placeholder).toHaveAttribute("aria-disabled", "true");
+    expect(placeholder).not.toHaveAttribute("href");
   });
 
   it("marks active route and nested subpaths when routes are enabled", () => {

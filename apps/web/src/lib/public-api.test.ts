@@ -3,10 +3,12 @@ import {
   formatFileSize,
   getFeaturedProjects,
   getPublicAbout,
+  getPublicCvFileInfo,
   getPublicProfile,
   getPublicProjectBySlug,
   getPublicProjects,
   getPublicSkills,
+  parseFilenameFromContentDisposition,
 } from "./public-api";
 
 function mockJsonResponse(body: unknown, status = 200): Response {
@@ -130,5 +132,43 @@ describe("public-api server-side fetcher", () => {
     expect(formatFileSize(512)).toBe("512 B");
     expect(formatFileSize(2048)).toBe("2.0 KB");
     expect(formatFileSize(1_572_864)).toBe("1.5 MB");
+  });
+
+  it("extracts active CV metadata via HEAD /media/:id and handles 404 or network failure", async () => {
+    expect(
+      parseFilenameFromContentDisposition(
+        `inline; filename="cv.pdf"; filename*=UTF-8''Elena%20Vance%20CV.pdf`,
+      ),
+    ).toBe("Elena Vance CV.pdf");
+    expect(parseFilenameFromContentDisposition(`inline; filename="resume.pdf"`)).toBe("resume.pdf");
+    expect(parseFilenameFromContentDisposition(null)).toBeNull();
+
+    const headOk = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(null, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Length": "245760",
+          "Content-Disposition": `inline; filename="resume.pdf"; filename*=UTF-8''resume.pdf`,
+        },
+      }),
+    );
+
+    const okResult = await getPublicCvFileInfo("11111111-1111-4111-8111-111111111111", {
+      fetchImpl: headOk,
+      baseUrl: "http://127.0.0.1:4000",
+    });
+    expect(okResult).toEqual({
+      ok: true,
+      data: { filename: "resume.pdf", sizeBytes: 245760, contentType: "application/pdf" },
+    });
+
+    const head404 = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 404 }));
+    expect(
+      await getPublicCvFileInfo("11111111-1111-4111-8111-111111111111", {
+        fetchImpl: head404,
+        baseUrl: "http://127.0.0.1:4000",
+      }),
+    ).toEqual({ ok: false, reason: "not_found" });
   });
 });

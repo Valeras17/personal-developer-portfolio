@@ -167,10 +167,8 @@ describe("SSR Public Pages (Home, About, Skills)", () => {
     );
     expect(screen.getByRole("link", { name: "Read about" })).toHaveAttribute("href", "/about");
     expect(screen.getByRole("link", { name: "Explore skills" })).toHaveAttribute("href", "/skills");
-    expect(screen.getByRole("link", { name: "Download resume" })).toHaveAttribute(
-      "href",
-      "/media/11111111-1111-4111-8111-111111111111?download=1",
-    );
+    expect(screen.getByRole("link", { name: "View resume" })).toHaveAttribute("href", "/cv");
+    expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "/contact");
 
     expect(screen.getByRole("link", { name: "Edge Portfolio Runtime" })).toHaveAttribute(
       "href",

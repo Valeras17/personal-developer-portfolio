@@ -76,7 +76,7 @@ src/
 
 ---
 
-## 3.1 Frontend Modular Structure (`apps/web/src/` — Established in T5.1–T5.3)
+## 3.1 Frontend Modular Structure (`apps/web/src/` — Established in T5.1–T5.4)
 
 ```text
 apps/web/src/
@@ -84,12 +84,14 @@ apps/web/src/
 │   └── tokens.css           # Architectural Blueprint Light semantic CSS custom properties
 ├── lib/
 │   ├── site-config.ts       # PUBLIC_SITE_URL and INTERNAL_API_URL runtime configuration
-│   ├── public-api.ts        # Server-only API client (cache: "no-store", React cache() dedupe, 5s timeout)
-│   └── navigation.ts        # Public navigation registry with progressive Phase 5 activation guard
+│   ├── public-api.ts        # Server-only API client (cache: "no-store", React cache() dedupe, HEAD /media/:id, 5s timeout)
+│   ├── contact-client.ts    # Same-origin browser submission client for POST /api/contact (400/429/network handling)
+│   └── navigation.ts        # Public navigation registry (all 6 public routes active as of T5.4)
 ├── components/
 │   ├── layout/              # Reusable Container, SiteHeader, SiteFooter, SiteShell + RTL tests
 │   ├── public/              # Server-rendered StateNotice (empty/unavailable), SocialLinksList, PageLoading
-│   └── projects/            # ProjectsFilterGallery (technology filter) & ProjectImageGallery (keyboard lightbox)
+│   ├── projects/            # ProjectsFilterGallery (technology filter) & ProjectImageGallery (keyboard lightbox)
+│   └── contact/             # Accessible ContactForm reusing @portfolio/shared contactSubmissionSchema
 └── app/
     ├── globals.css          # Base reset, typography, layout primitives, responsive & reduced-motion CSS
     ├── layout.tsx           # RootLayout: next/font/google (Space Grotesk + IBM Plex Sans), metadata, SkipLink
@@ -99,10 +101,12 @@ apps/web/src/
         ├── page.tsx         # SSR Home (/) — /api/profile, /api/projects?featured=true, /api/skills
         ├── about/           # SSR About (/about) + route-scoped loading.tsx
         ├── skills/          # SSR Skills (/skills) + route-scoped loading.tsx
-        └── projects/        # SSR Projects Gallery (/projects) & Detail (/projects/[slug] + not-found.tsx)
+        ├── projects/        # SSR Projects Gallery (/projects) & Detail (/projects/[slug] + not-found.tsx)
+        ├── contact/         # SSR Contact (/contact) + validated ContactForm & route-scoped loading.tsx
+        └── cv/              # SSR Resume/CV (/cv) backed by /api/profile + /media/:id?download=1
 ```
 
-Using the `(public)` App Router route group keeps the public header/footer cleanly separated from the upcoming `/admin` sidebar workspace (Phase 6), while sharing fonts, tokens, and skip navigation through `RootLayout`. All dynamic public routes use `export const dynamic = "force-dynamic"` with `cache: "no-store"` over loopback `INTERNAL_API_URL`, deduplicated per request via React `cache()` across `generateMetadata()`, layout, and page Server Components. Loading boundaries (`loading.tsx`) are scoped to non-404 segments (`/about`, `/skills`) rather than wrapping `/projects/[slug]`, ensuring unknown or unpublished project slugs return a genuine HTTP `404` status alongside the segment `not-found.tsx` UI instead of a streamed soft-404.
+Using the `(public)` App Router route group keeps the public header/footer cleanly separated from the upcoming `/admin` sidebar workspace (Phase 6), while sharing fonts, tokens, and skip navigation through `RootLayout`. All dynamic public routes use `export const dynamic = "force-dynamic"` with `cache: "no-store"` over loopback `INTERNAL_API_URL`, deduplicated per request via React `cache()` across `generateMetadata()`, layout, and page Server Components. Browser contact submissions post directly to same-origin `POST /api/contact` (proxied to Express via Nginx in production and `next.config.ts` rewrites in dev), preserving genuine browser `Origin` headers and client IP rate limiting without introducing a duplicate proxy layer. Loading boundaries (`loading.tsx`) are scoped to non-404 segments (`/about`, `/skills`, `/contact`, `/cv`) rather than wrapping `/projects/[slug]`, ensuring unknown or unpublished project slugs return a genuine HTTP `404` status alongside the segment `not-found.tsx` UI instead of a streamed soft-404.
 
 ---
 
