@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local runtime data, uploads, logs & backups
+.local-data/
+logs/
+*.log
+*.sql
+*.tar.gz
+*.bundle
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+
+# Local master prompt brief (keep local, do not publish to GitHub)
+MASTER_PROMPT_MERN_PORTFOLIO.md

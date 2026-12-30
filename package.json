@@ -1,0 +1,33 @@
+{
+  "name": "personal-developer-portfolio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Full-Stack Developer Portfolio — Next.js App Router, Express, PostgreSQL, MongoDB Atlas",
+  "engines": {
+    "node": ">=20.9.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,green \"npm run dev --workspace=@portfolio/api\" \"npm run dev --workspace=@portfolio/web\"",
+    "build": "npm run build --workspace=@portfolio/shared && npm run build --workspace=@portfolio/api && npm run build --workspace=@portfolio/web",
+    "typecheck": "npm run typecheck --workspace=@portfolio/shared && npm run typecheck --workspace=@portfolio/api && npm run typecheck --workspace=@portfolio/web",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test --workspace=@portfolio/shared && npm run test --workspace=@portfolio/api && npm run test --workspace=@portfolio/web"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "concurrently": "^9.2.1",
+    "eslint": "^9.39.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.50.0",
+    "vitest": "^4.0.0"
+  }
+}
