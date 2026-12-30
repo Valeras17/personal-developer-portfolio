@@ -76,7 +76,7 @@ src/
 
 ---
 
-## 3.1 Frontend Modular Structure (`apps/web/src/` — Phase 5 & Phase 6 T6.1)
+## 3.1 Frontend Modular Structure (`apps/web/src/` — Phase 5 & Phase 6 T6.1–T6.2)
 
 ```text
 apps/web/src/
@@ -90,17 +90,18 @@ apps/web/src/
 │   ├── contact-client.ts    # Same-origin browser submission client for POST /api/contact (400/429/network handling)
 │   ├── navigation.ts        # Public navigation registry (all 6 public routes active)
 │   ├── admin-api-client.ts  # Reusable same-origin browser AdminApiClient (credentials: "include", in-memory CSRF, 401 hooks, JSON/FormData)
+│   ├── admin-content-api.ts # Typed AdminApiClient wrappers & validators for dashboard, profile, SEO, skills, and CV endpoints
 │   ├── admin-auth-server.ts # Server-side session verification forwarding request cookies to GET /api/auth/me (fail-closed)
-│   └── admin-navigation.ts  # Admin workspace navigation registry (Overview active; T6.2–T6.4 sections guarded as planned)
+│   └── admin-navigation.ts  # Admin workspace navigation registry (Overview, Profile & SEO, Skills, CV active; T6.3–T6.4 guarded)
 ├── components/
 │   ├── layout/              # Reusable Container (forwards ARIA/HTML attrs), SiteHeader, SiteFooter, SiteShell
 │   ├── public/              # Server-rendered StateNotice (empty/unavailable), SocialLinksList, PageLoading
 │   ├── projects/            # ProjectsFilterGallery (technology filter) & ProjectImageGallery (keyboard lightbox)
 │   ├── contact/             # Accessible ContactForm reusing @portfolio/shared contactSubmissionSchema
 │   ├── seo/                 # Typed JsonLdScript rendering escaped application/ld+json
-│   └── admin/               # AdminAuthContext, AdminWorkspaceShell (header/sidebar/logout/401 guard), AdminLoginForm (2-step password -> TOTP/recovery)
+│   └── admin/               # AdminAuthContext, AdminWorkspaceShell, AdminLoginForm, AdminDashboardView, AdminProfileSeoView, AdminSkillsView, AdminCvView
 └── app/
-    ├── globals.css          # Base reset, typography, layout primitives, admin shell styles, responsive & reduced-motion CSS
+    ├── globals.css          # Base reset, typography, layout primitives, admin shell & form styles, responsive & reduced-motion CSS
     ├── layout.tsx           # RootLayout: next/font/google (Space Grotesk + IBM Plex Sans), default OG/Twitter/robots, SkipLink
     ├── sitemap.ts           # Dynamic /sitemap.xml (static routes, deliverable /cv, validated published projects, API-down fallback)
     ├── robots.ts            # Dynamic /robots.txt (Allow / & /media/; Disallow /admin & /api; absolute Sitemap URL)
@@ -118,7 +119,10 @@ apps/web/src/
         ├── login/page.tsx   # SSR /admin/login (redirects authenticated sessions to /admin; renders 2-step AdminLoginForm)
         └── (workspace)/
             ├── layout.tsx   # Protected workspace layout: requireServerAdminSession() -> AdminWorkspaceShell
-            ├── page.tsx     # Protected /admin Workspace Overview foundation (re-verifies session at page level)
+            ├── page.tsx     # Protected /admin Dashboard (re-verifies session -> AdminDashboardView)
+            ├── profile/     # Protected /admin/profile (Profile, About & Default SEO management)
+            ├── skills/      # Protected /admin/skills (Categorized Skills CRUD & reorder)
+            ├── cv/          # Protected /admin/cv (PDF CV upload, active assignment & archived deletion)
             └── error.tsx    # Safe admin error boundary without leaking internals
 ```
 
@@ -132,6 +136,11 @@ Using the `(public)` App Router route group keeps the public header/footer clean
 - **Two-Step Login & CSRF Contract (`AdminLoginForm.tsx` / `admin-api-client.ts`):**
   - `POST /api/auth/login` (`{ identifier, password }`) and `POST /api/auth/verify-2fa` (`{ totpCode }` or `{ recoveryCode }`) run with `credentials: "include"` and no `X-CSRF-Token` (matching backend `originGuard` + short-lived `portfolio_preauth` cookie). Password acceptance alone transitions to step 2 without authenticating; after 2FA succeeds, the client explicitly confirms `GET /api/auth/me` before navigating to `/admin`.
   - Authenticated mutations (`POST /api/auth/logout` and `/api/admin/*` JSON or `FormData` writes) acquire a session-bound token via `GET /api/auth/csrf`, hold it strictly in memory, attach `X-CSRF-Token`, refresh and retry once on `403 CSRF_INVALID` (never retrying `403 ORIGIN_NOT_ALLOWED`), and clear the cached token on logout or `401`.
+- **Admin Dashboard, Profile, SEO, Skills & CV Views (`T6.2`):**
+  - `/admin` (`AdminDashboardView`) aggregates live status from `GET /api/admin/profile`, `GET /api/admin/projects`, `GET /api/admin/skills`, and `GET /api/admin/contact?limit=1` (rendering aggregate counts only; private contact content is never rendered on the dashboard) with partial-failure resilience.
+  - `/admin/profile` (`AdminProfileSeoView`) edits Profile & About via `PUT /api/admin/profile` (`upsertProfileSchema`, preserving existing SEO/CV columns) and Default SEO via `PATCH /api/admin/seo` (`updateSeoSchema`), displaying server-controlled `canonicalBaseUrl` (`PUBLIC_SITE_URL`) strictly read-only and restricting Open Graph image selection to real image assets from `GET /api/admin/media?kind=image`.
+  - `/admin/skills` (`AdminSkillsView`) manages categorized skills via `GET`/`POST /api/admin/skills`, `PATCH`/`DELETE /api/admin/skills/:id`, and `PUT /api/admin/skills/reorder`.
+  - `/admin/cv` (`AdminCvView`) uploads PDF resumes via `POST /api/admin/media/cv` (`FormData` + CSRF), manages active assignment via `PATCH /api/admin/profile`, and deletes unassigned CV archives via `DELETE /api/admin/media/:id`. Because public pages render dynamically with `cache: "no-store"`, saved updates appear immediately on `/`, `/about`, `/skills`, and `/cv`.
 
 ---
 
