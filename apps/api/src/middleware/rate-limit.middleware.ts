@@ -47,3 +47,9 @@ export function createAuthSessionRateLimiter(
     config.RATE_LIMIT_AUTH_SESSION_MAX,
   );
 }
+
+export function createContactRateLimiter(
+  config: Pick<ApiConfig, "RATE_LIMIT_CONTACT_WINDOW_MS" | "RATE_LIMIT_CONTACT_MAX">,
+): RateLimitRequestHandler {
+  return createJsonRateLimiter(config.RATE_LIMIT_CONTACT_WINDOW_MS, config.RATE_LIMIT_CONTACT_MAX);
+}

@@ -31,14 +31,25 @@ describe("@portfolio/shared schemas", () => {
     expect(result.success).toBe(false);
   });
 
-  it("accepts and trims valid contact submissions", () => {
+  it("accepts and trims valid contact submissions and rejects unexpected fields", () => {
     const parsed = contactSubmissionSchema.parse({
       name: "  Alex Engineer  ",
-      email: "alex@example.com",
+      email: "Alex@Example.com",
       subject: "Full-Stack Role",
       message: "Hello, I reviewed your portfolio and would like to discuss a backend position.",
     });
     expect(parsed.name).toBe("Alex Engineer");
+    expect(parsed.email).toBe("alex@example.com");
+
+    expect(
+      contactSubmissionSchema.safeParse({
+        name: "Alex Engineer",
+        email: "alex@example.com",
+        subject: "Full-Stack Role",
+        message: "Hello, I reviewed your portfolio and would like to discuss a backend position.",
+        unexpectedField: true,
+      }).success,
+    ).toBe(false);
   });
 
   it("normalizes project slugs and rejects unsafe URLs or HTML in SEO fields", () => {

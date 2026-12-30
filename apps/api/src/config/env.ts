@@ -38,6 +38,8 @@ const envSchema = z
     RATE_LIMIT_2FA_MAX: z.coerce.number().int().min(1).default(10),
     RATE_LIMIT_AUTH_SESSION_WINDOW_MS: z.coerce.number().int().min(1000).default(900_000),
     RATE_LIMIT_AUTH_SESSION_MAX: z.coerce.number().int().min(1).default(60),
+    RATE_LIMIT_CONTACT_WINDOW_MS: z.coerce.number().int().min(1000).default(900_000),
+    RATE_LIMIT_CONTACT_MAX: z.coerce.number().int().min(1).default(5),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production") {

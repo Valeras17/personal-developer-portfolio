@@ -18,6 +18,11 @@ import {
   TotpService,
 } from "./modules/auth/index.js";
 import {
+  ContactService,
+  createAdminContactRouter,
+  createPublicContactRouter,
+} from "./modules/contact/index.js";
+import {
   ContentService,
   createAdminContentRouter,
   createPublicContentRouter,
@@ -49,6 +54,7 @@ export interface AppDependencies {
   projectsService?: ProjectsService;
   mediaStorage?: LocalMediaStorageService;
   mediaService?: MediaService;
+  contactService?: ContactService;
 }
 
 export function createApp(config: ApiConfig, deps: AppDependencies = {}): Express {
@@ -119,6 +125,7 @@ export function createApp(config: ApiConfig, deps: AppDependencies = {}): Expres
           video: config.MAX_VIDEO_SIZE_MB * BYTES_PER_MB,
         },
       });
+    const contactService = deps.contactService ?? new ContactService(deps.db);
 
     app.use(
       "/api/auth",
@@ -130,9 +137,10 @@ export function createApp(config: ApiConfig, deps: AppDependencies = {}): Expres
       }),
     );
 
-    // Public read-only content, projects, and media delivery endpoints
+    // Public read-only content, projects, contact submission, and media delivery endpoints
     app.use("/api", createPublicContentRouter(contentService));
     app.use("/api/projects", createPublicProjectsRouter(projectsService));
+    app.use("/api/contact", createPublicContactRouter({ config, contactService }));
     app.use(
       "/media",
       createPublicMediaRouter({
@@ -143,7 +151,7 @@ export function createApp(config: ApiConfig, deps: AppDependencies = {}): Expres
       }),
     );
 
-    // Owner-only admin content, projects, and media endpoints
+    // Owner-only admin content, projects, media, and contact inbox endpoints
     app.use(
       "/api/admin",
       createAdminContentRouter({
@@ -167,6 +175,14 @@ export function createApp(config: ApiConfig, deps: AppDependencies = {}): Expres
         storage: mediaStorage,
         sessionService,
         sessionCookieName: config.SESSION_COOKIE_NAME,
+        requireOwnerAuth,
+        requireCsrf,
+      }),
+    );
+    app.use(
+      "/api/admin/contact",
+      createAdminContactRouter({
+        contactService,
         requireOwnerAuth,
         requireCsrf,
       }),

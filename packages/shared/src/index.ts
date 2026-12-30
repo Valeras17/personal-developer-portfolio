@@ -4,3 +4,4 @@ export * from "./schemas/auth.js";
 export * from "./schemas/content.js";
 export * from "./schemas/projects.js";
 export * from "./schemas/media.js";
+export * from "./schemas/contact.js";

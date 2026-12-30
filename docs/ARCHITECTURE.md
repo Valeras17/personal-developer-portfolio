@@ -60,7 +60,7 @@ src/
 │   ├── content/     # Public & Owner profile, about, skills, SEO settings (T4.4)
 │   ├── projects/    # Public catalog/detail (published-only) + Owner CRUD & media linking (T4.4)
 │   ├── media/       # Secure uploads, magic-byte validation, metadata, Range streaming, CV
-│   ├── contact/     # Public contact form submission + Owner inbox management
+│   ├── contact/     # Public contact form submission (rate-limited + honeypot) + Owner inbox CRUD (T4.6)
 │   └── cloud-demo/  # Isolated MongoDB Atlas CRUD demonstration module
 ├── app.ts           # Express application factory (testable via Supertest without listening)
 └── server.ts        # Process bootstrap, graceful shutdown on SIGTERM/SIGINT
@@ -137,7 +137,7 @@ src/
   - Endpoints: `POST /api/auth/login`, `POST /api/auth/verify-2fa`, `GET /api/auth/me`, `GET /api/auth/csrf`, `POST /api/auth/logout` (all emit `Cache-Control: no-store`).
   - **Frontend integration contract:** Browser requests must use `credentials: "include"` (same-origin through Nginx/Next dev proxy). After login, fetch `GET /api/auth/csrf` and include `X-CSRF-Token: <token>` on every authenticated `POST`/`PUT`/`PATCH`/`DELETE` request (including `POST /api/auth/logout`).
 - **CSRF:** Synchronizer token pattern (token bound to session, verified via `X-CSRF-Token` header on all `POST`/`PUT`/`PATCH`/`DELETE` admin routes).
-- **Rate Limiting:** Dedicated `express-rate-limit` tiers for login/2FA (strict), contact form (moderate), and general API traffic.
+- **Rate Limiting:** Dedicated `express-rate-limit` tiers for login/2FA (strict), public contact submission (`POST /api/contact`, default 5 requests / 15 min per IP via `RATE_LIMIT_CONTACT_*`, paired with `Origin` validation and an optional silent `website` honeypot field), and general API traffic. State is process-local in memory (appropriate for the single-instance deployment).
 - **HTTP Headers:** `helmet` with explicit CSP-friendly defaults, `X-Frame-Options`, `Referrer-Policy`, `X-Content-Type-Options: nosniff`.
 - **Error Handling:** Centralized Express error middleware maps Zod/domain errors to structured JSON `{ error: { code, message, details? } }` and logs stack traces server-side only.
 

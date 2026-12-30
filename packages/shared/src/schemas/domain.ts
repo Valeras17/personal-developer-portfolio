@@ -12,12 +12,3 @@ export const ALLOWED_MEDIA_MIMES = [
 
 export const mediaKindSchema = z.enum(["image", "video", "document", "cv"]);
 export type MediaKind = z.infer<typeof mediaKindSchema>;
-
-export const contactSubmissionSchema = z.object({
-  name: z.string().trim().min(2, "Name must be at least 2 characters").max(120),
-  email: z.string().trim().email("Please provide a valid email address").max(254),
-  subject: z.string().trim().min(2, "Subject must be at least 2 characters").max(180),
-  message: z.string().trim().min(10, "Message must be at least 10 characters").max(5000),
-});
-
-export type ContactSubmissionInput = z.infer<typeof contactSubmissionSchema>;
