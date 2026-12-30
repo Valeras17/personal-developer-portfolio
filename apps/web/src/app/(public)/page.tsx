@@ -1,39 +1,263 @@
+import type { Metadata } from "next";
+import Link from "next/link";
 import { Container } from "@/components/layout";
+import { SocialLinksList, StateNotice } from "@/components/public";
+import {
+  getCachedFeaturedProjects,
+  getCachedPublicProfile,
+  getCachedPublicSkills,
+} from "@/lib/public-api";
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+const FALLBACK_HOME_TITLE = "Personal Developer Portfolio";
+const FALLBACK_HOME_DESCRIPTION =
+  "Full-Stack software engineer portfolio featuring production web applications, backend architecture, and technical skills.";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const profileResult = await getCachedPublicProfile();
+  const profile =
+    profileResult.ok && profileResult.data.initialized ? profileResult.data.profile : null;
+
+  const title =
+    profile?.seo?.title ||
+    (profile ? `${profile.fullName} — ${profile.headline}` : FALLBACK_HOME_TITLE);
+  const description =
+    profile?.seo?.description || profile?.shortSummary || FALLBACK_HOME_DESCRIPTION;
+
+  return {
+    title: { absolute: title },
+    description,
+    alternates: {
+      canonical: "/",
+    },
+  };
+}
+
+export default async function HomePage() {
+  const [profileResult, featuredResult, skillsResult] = await Promise.all([
+    getCachedPublicProfile(),
+    getCachedFeaturedProjects(),
+    getCachedPublicSkills(),
+  ]);
+
+  const profile =
+    profileResult.ok && profileResult.data.initialized ? profileResult.data.profile : null;
+
+  const hasSocialLinks = Boolean(
+    profile?.socialLinks &&
+    Object.values(profile.socialLinks).some((val) => typeof val === "string" && val.trim() !== ""),
+  );
+
   return (
-    <Container as="section" className="blueprint-intro">
-      <h1 className="blueprint-intro__title">Personal Developer Portfolio</h1>
-      <p className="blueprint-intro__summary">
-        Shared Architectural Blueprint Light design system, responsive application shell, and
-        accessible navigation foundation ready for Phase 5 public pages.
-      </p>
+    <>
+      <Container as="section" className="hero-section" aria-labelledby="home-heading">
+        {!profileResult.ok ? (
+          <>
+            <h1 id="home-heading" className="hero-title">
+              Personal Developer Portfolio
+            </h1>
+            <StateNotice
+              variant="unavailable"
+              title="Portfolio profile is temporarily unavailable"
+              description="The portfolio service could not be reached right now. Please refresh shortly."
+            />
+          </>
+        ) : !profile ? (
+          <>
+            <h1 id="home-heading" className="hero-title">
+              Personal Developer Portfolio
+            </h1>
+            <StateNotice
+              variant="empty"
+              title="Profile not initialized yet"
+              description="The portfolio owner has not published profile information yet."
+            />
+          </>
+        ) : (
+          <>
+            <h1 id="home-heading" className="hero-title">
+              {profile.fullName}
+            </h1>
+            <p className="hero-headline">{profile.headline}</p>
+            <p className="hero-summary">{profile.shortSummary}</p>
 
-      <div className="blueprint-grid" aria-label="Design system foundation summary">
-        <div className="blueprint-spec">
-          <h2 className="blueprint-spec__title">Typography system</h2>
-          <p className="blueprint-spec__text">
-            Space Grotesk display headings paired with IBM Plex Sans body copy and tabular numeric
-            alignment.
-          </p>
-        </div>
+            {(profile.location || profile.availabilityText) && (
+              <dl className="profile-meta" aria-label="Availability and location">
+                {profile.location && (
+                  <div className="profile-meta__item">
+                    <dt>Location</dt>
+                    <dd>{profile.location}</dd>
+                  </div>
+                )}
+                {profile.availabilityText && (
+                  <div className="profile-meta__item">
+                    <dt>Availability</dt>
+                    <dd>{profile.availabilityText}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
 
-        <div className="blueprint-spec">
-          <h2 className="blueprint-spec__title">Responsive architecture</h2>
-          <p className="blueprint-spec__text">
-            Mobile-first layout container with consistent 8px grid spacing from 360px phones to
-            1440px wide displays.
-          </p>
-        </div>
+            <div className="action-row">
+              <Link href="/about" className="btn-primary">
+                Read about
+              </Link>
+              <Link href="/skills" className="btn-secondary">
+                Explore skills
+              </Link>
+              {profile.hasCv && profile.activeCvMediaId && (
+                <a href={`/media/${profile.activeCvMediaId}?download=1`} className="btn-secondary">
+                  Download resume
+                </a>
+              )}
+            </div>
+          </>
+        )}
+      </Container>
 
-        <div className="blueprint-spec">
-          <h2 className="blueprint-spec__title">Accessibility baseline</h2>
-          <p className="blueprint-spec__text">
-            WCAG AA contrast tokens, semantic landmarks, skip navigation, keyboard focus rings, and
-            reduced-motion support.
-          </p>
-        </div>
-      </div>
-    </Container>
+      <section className="section-divider" aria-labelledby="featured-projects-heading">
+        <Container className="page-section">
+          <div className="section-header">
+            <h2 id="featured-projects-heading">Featured projects</h2>
+          </div>
+
+          {!featuredResult.ok ? (
+            <StateNotice
+              variant="unavailable"
+              compact
+              title="Featured projects are temporarily unavailable"
+              description="Project highlights could not be loaded at the moment."
+            />
+          ) : featuredResult.data.projects.length === 0 ? (
+            <StateNotice
+              variant="empty"
+              compact
+              title="No featured projects published"
+              description="Published featured projects will appear here once added in the admin panel."
+            />
+          ) : (
+            <ol className="featured-list">
+              {featuredResult.data.projects.map((project) => {
+                const primaryImage = project.media.find((asset) => asset.kind === "image");
+                return (
+                  <li key={project.id} className="featured-item">
+                    {primaryImage && (
+                      <div className="featured-item__media">
+                        <img
+                          src={`/media/${primaryImage.id}`}
+                          alt={primaryImage.altText || project.title}
+                          loading="lazy"
+                          decoding="async"
+                          className="featured-item__image"
+                        />
+                      </div>
+                    )}
+                    <div className="featured-item__body">
+                      <h3 className="featured-item__title">{project.title}</h3>
+                      <p className="featured-item__summary">{project.summary}</p>
+                      {project.technologies.length > 0 && (
+                        <p className="featured-item__tech">{project.technologies.join(" · ")}</p>
+                      )}
+                      {(project.repoUrl || project.liveUrl) && (
+                        <div className="featured-item__links">
+                          {project.liveUrl && (
+                            <a
+                              href={project.liveUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-action-link"
+                            >
+                              <span>Live demo</span>
+                              <span aria-hidden="true">↗</span>
+                            </a>
+                          )}
+                          {project.repoUrl && (
+                            <a
+                              href={project.repoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-action-link"
+                            >
+                              <span>Source repository</span>
+                              <span aria-hidden="true">↗</span>
+                            </a>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </Container>
+      </section>
+
+      <section className="section-divider" aria-labelledby="skills-overview-heading">
+        <Container className="page-section">
+          <div className="section-header">
+            <h2 id="skills-overview-heading">Technical skills</h2>
+            <Link href="/skills" className="inline-action-link">
+              <span>View all skills</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+
+          {!skillsResult.ok ? (
+            <StateNotice
+              variant="unavailable"
+              compact
+              title="Skills overview is temporarily unavailable"
+              description="Skills data could not be loaded right now."
+            />
+          ) : skillsResult.data.categories.length === 0 ? (
+            <StateNotice
+              variant="empty"
+              compact
+              title="No skills published yet"
+              description="Technical skills will appear here once configured."
+            />
+          ) : (
+            <div className="skills-overview-grid">
+              {skillsResult.data.categories.map((group) => (
+                <div key={group.category} className="skills-overview-group">
+                  <h3 className="skills-overview-group__title">{group.category}</h3>
+                  <ul className="skills-inline-list">
+                    {group.skills.map((skill) => (
+                      <li key={skill.id} className="skills-inline-list__item">
+                        <span>{skill.name}</span>
+                        {skill.proficiency && (
+                          <span className="skills-inline-list__meta"> ({skill.proficiency})</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+        </Container>
+      </section>
+
+      {profile && (profile.contactEmail || hasSocialLinks) && (
+        <section className="section-divider" aria-labelledby="home-connect-heading">
+          <Container className="page-section">
+            <div className="connect-band">
+              <div className="connect-band__intro">
+                <h2 id="home-connect-heading">Connect</h2>
+                {profile.contactEmail && (
+                  <p className="connect-band__email">
+                    Direct email:{" "}
+                    <a href={`mailto:${profile.contactEmail}`}>{profile.contactEmail}</a>
+                  </p>
+                )}
+              </div>
+              <SocialLinksList links={profile.socialLinks} />
+            </div>
+          </Container>
+        </section>
+      )}
+    </>
   );
 }

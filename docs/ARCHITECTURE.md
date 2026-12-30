@@ -76,7 +76,7 @@ src/
 
 ---
 
-## 3.1 Frontend Modular Structure (`apps/web/src/` — Established in T5.1)
+## 3.1 Frontend Modular Structure (`apps/web/src/` — Established in T5.1–T5.2)
 
 ```text
 apps/web/src/
@@ -84,18 +84,24 @@ apps/web/src/
 │   └── tokens.css           # Architectural Blueprint Light semantic CSS custom properties
 ├── lib/
 │   ├── site-config.ts       # PUBLIC_SITE_URL and INTERNAL_API_URL runtime configuration
+│   ├── public-api.ts        # Server-only API client (cache: "no-store", React cache() dedupe, 5s timeout)
 │   └── navigation.ts        # Public navigation registry with progressive Phase 5 activation guard
 ├── components/
-│   └── layout/              # Reusable Container, SiteHeader, SiteFooter, SiteShell + RTL tests
+│   ├── layout/              # Reusable Container, SiteHeader, SiteFooter, SiteShell + RTL tests
+│   └── public/              # Server-rendered StateNotice (empty/unavailable) & SocialLinksList
 └── app/
     ├── globals.css          # Base reset, typography, layout primitives, responsive & reduced-motion CSS
     ├── layout.tsx           # RootLayout: next/font/google (Space Grotesk + IBM Plex Sans), metadata, SkipLink
     └── (public)/
-        ├── layout.tsx       # Public route group wrapping public portfolio routes in SiteShell
-        └── page.tsx         # Public landing route (wired to live API in T5.2)
+        ├── layout.tsx       # Public route group wrapping public routes in SiteShell with live profile title
+        ├── loading.tsx      # Accessible low-motion route loading state
+        ├── error.tsx        # Safe error boundary without leaking raw errors or stack traces
+        ├── page.tsx         # SSR Home (/) — /api/profile, /api/projects?featured=true, /api/skills
+        ├── about/page.tsx   # SSR About (/about) — /api/about
+        └── skills/page.tsx  # SSR Skills (/skills) — /api/skills
 ```
 
-Using the `(public)` App Router route group keeps the public header/footer cleanly separated from the upcoming `/admin` sidebar workspace (Phase 6), while sharing fonts, tokens, and skip navigation through `RootLayout`.
+Using the `(public)` App Router route group keeps the public header/footer cleanly separated from the upcoming `/admin` sidebar workspace (Phase 6), while sharing fonts, tokens, and skip navigation through `RootLayout`. All dynamic public routes use `export const dynamic = "force-dynamic"` with `cache: "no-store"` over loopback `INTERNAL_API_URL`, deduplicated per request via React `cache()` across `generateMetadata()`, layout, and page Server Components.
 
 ---
 
