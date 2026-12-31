@@ -98,9 +98,10 @@ Opening an interactive Termux terminal displays:
 Select an option:
 ```
 
-- **Start order:** `PostgreSQL (5432)` -> `Express API (4000)` -> `Next.js App (3000)` -> `Nginx Proxy (8081)` -> `Cloudflare Tunnel` (with readiness probes, wake lock, and duplicate-start prevention).
-- **Stop order:** Reverse order (`Tunnel` -> `Nginx` -> `Next.js` -> `Express API` -> `PostgreSQL`), graceful `SIGTERM`, controller-owned PIDs only, releases wake lock.
-- **Non-interactive CLI:** `portfolio start | stop | restart | status | menu`.
+- **Start order:** `PostgreSQL (5432)` -> `Express API (4000)` -> `Next.js App (3000)` -> `Nginx Proxy (8081)` -> `Cloudflare Tunnel` (with per-step dependency assertions, readiness probes, fail-fast early-exit detection, wake lock, sequential `ALREADY RUNNING` checks, and an exclusive `flock` concurrency lock on `~/.portfolio_run/controller.lock`).
+- **Stop order:** Reverse order (`Tunnel` -> `Nginx` -> `Next.js` -> `Express API` -> `PostgreSQL`), graceful `SIGTERM` sent strictly to verified controller-owned PIDs (`node`/`next-server`/`cloudflared`), waits for full process exit and port release before stopping upstream dependencies, cleans stale PID files, and releases wake lock.
+- **Process secret isolation:** Each service starts in an isolated subshell — only Express API loads full `~/portfolio/config/.env`; Next.js receives only `NODE_ENV`, `PORT`, `HOSTNAME`, `INTERNAL_API_URL`, and `PUBLIC_SITE_URL`, and `cloudflared` receives only `$TUNNEL_TOKEN` when Named Tunnel mode is enabled (never CLI `--token` args and never database/session/TOTP secrets).
+- **Non-interactive CLI:** `portfolio start | stop | restart | status | menu` (`status` displays the active tunnel URL only when `Cloudflare Tunnel` is `HEALTHY`).
 
 ---
 
