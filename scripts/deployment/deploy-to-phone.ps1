@@ -299,6 +299,7 @@ function Assert-StagedBundleClean {
         "runtime-artifacts/apps/api/dist/server.js",
         "runtime-artifacts/apps/api/dist/db/migrate-cli.js",
         "runtime-artifacts/apps/api/dist/cli/bootstrap-owner.js",
+        "runtime-artifacts/apps/api/dist/cli/reset-owner-2fa.js",
         "runtime-artifacts/apps/api/drizzle/meta/_journal.json",
         "runtime-artifacts/apps/web/package.json",
         "runtime-artifacts/apps/web/server.js",
@@ -574,6 +575,7 @@ try {
         "apps\api\dist\server.js",
         "apps\api\dist\db\migrate-cli.js",
         "apps\api\dist\cli\bootstrap-owner.js",
+        "apps\api\dist\cli\reset-owner-2fa.js",
         "apps\api\drizzle\meta\_journal.json",
         "apps\web\package.json",
         "apps\web\.next\standalone\apps\web\server.js",
@@ -1043,6 +1045,7 @@ for req_file in \
   "`$APP_ROOT/apps/api/dist/server.js" \
   "`$APP_ROOT/apps/api/dist/db/migrate-cli.js" \
   "`$APP_ROOT/apps/api/dist/cli/bootstrap-owner.js" \
+  "`$APP_ROOT/apps/api/dist/cli/reset-owner-2fa.js" \
   "`$APP_ROOT/apps/api/drizzle/meta/_journal.json" \
   "`$APP_ROOT/apps/web/server.js" \
   "`$APP_ROOT/apps/web/.next/BUILD_ID" \

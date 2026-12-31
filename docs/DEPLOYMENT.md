@@ -197,6 +197,20 @@ On success, the CLI prints the following **exactly once**:
 - If the script fails or is interrupted (`Ctrl+C`) before completion, PostgreSQL rolls back the transaction cleanly so no partial Owner record remains. Fix the configuration/input error and re-run the CLI safely.
 - Clear your terminal scrollback after copying the TOTP key and recovery codes, and never redirect bootstrap output into Git-tracked files or shared logs.
 
+### Rotating Compromised TOTP Secret & Recovery Codes (Without Recreating the Owner)
+
+If the TOTP provisioning URI, manual Base32 key, or recovery codes are ever exposed or lost, rotate 2FA credentials in place using the dedicated interactive CLI (`apps/api/src/cli/reset-owner-2fa.ts`). It preserves the existing Owner ID, username, email, and Argon2id password hash while atomically replacing `totp_secret_encrypted`, deleting all prior `owner_recovery_codes`, inserting 10 fresh hashed codes, and revoking all active `sessions`:
+
+- **Production compiled build (run directly in an interactive local Termux TTY — refuses non-TTY stdin/stdout so secrets can never be piped to logs or chat):**
+  ```bash
+  export PREFIX="/data/data/com.termux/files/usr"
+  pg_isready -h 127.0.0.1 -p 5432 >/dev/null 2>&1 || pg_ctl -D "$PREFIX/var/lib/postgresql" -l "$HOME/portfolio/data/logs/postgres.log" start
+  set -a && . "$HOME/portfolio/config/.env" && set +a
+  cd "$HOME/portfolio/app" && npm run owner:reset-2fa:prod --workspace=@portfolio/api
+  ```
+- **Local development:** `npm run owner:reset-2fa --workspace=@portfolio/api`
+- Remove the old entry from your authenticator app, enroll the newly printed Base32 key / `otpauth://` URI, save the 10 new recovery codes offline, and run `clear` immediately.
+
 ---
 
 ## 8. Local Media Storage, Limits & Operations

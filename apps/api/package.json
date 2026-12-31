@@ -13,7 +13,9 @@
     "db:migrate": "tsx src/db/migrate-cli.ts",
     "db:migrate:prod": "node dist/db/migrate-cli.js",
     "owner:bootstrap": "tsx src/cli/bootstrap-owner.ts",
-    "owner:bootstrap:prod": "node dist/cli/bootstrap-owner.js"
+    "owner:bootstrap:prod": "node dist/cli/bootstrap-owner.js",
+    "owner:reset-2fa": "tsx src/cli/reset-owner-2fa.ts",
+    "owner:reset-2fa:prod": "node dist/cli/reset-owner-2fa.js"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
