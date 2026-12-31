@@ -2739,6 +2739,133 @@ button {
 }
 
 /* ==========================================================================
+   Admin Contact Messages Inbox & MongoDB Atlas Cloud Demo (T6.4)
+   ========================================================================== */
+
+.admin-status-badge--warning {
+  background-color: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.admin-inbox-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5);
+}
+
+@media (min-width: 1024px) {
+  .admin-inbox-grid {
+    grid-template-columns: minmax(18rem, 0.9fr) minmax(0, 1.35fr);
+    align-items: start;
+  }
+}
+
+.admin-inbox-list-panel {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-inbox-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-inbox-list__item {
+  border-top: var(--border-hairline);
+}
+
+.admin-inbox-list__item:first-child {
+  border-top: none;
+}
+
+.admin-inbox-row {
+  width: 100%;
+  text-align: left;
+  padding: var(--space-4);
+  border: none;
+  background-color: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.admin-inbox-row:hover {
+  background-color: var(--color-surface-subtle);
+}
+
+.admin-inbox-row--selected {
+  background-color: var(--color-accent-soft);
+}
+
+.admin-inbox-row--unread .admin-inbox-row__subject {
+  font-weight: var(--weight-semibold);
+}
+
+.admin-inbox-row__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.admin-inbox-row__sender {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.admin-inbox-row__subject {
+  font-size: var(--text-body);
+  color: var(--color-text-primary);
+  word-break: break-word;
+}
+
+.admin-inbox-row__date {
+  font-size: var(--text-table);
+  color: var(--color-text-muted);
+}
+
+.admin-inbox-detail__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
+  border-bottom: var(--border-hairline);
+}
+
+.admin-inbox-body {
+  padding-block: var(--space-2);
+}
+
+.admin-inbox-body__text,
+.admin-cloud-notes {
+  font-size: var(--text-body);
+  color: var(--color-text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.admin-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--border-hairline);
+}
+
+.admin-cloud-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ==========================================================================
    Reduced Motion Preference
    ========================================================================== */
 

@@ -298,7 +298,9 @@ export function AdminDashboardView() {
                         ? "No visitor messages received yet."
                         : `${snapshot.contact.total} total inquiry ${snapshot.contact.total === 1 ? "submission" : "submissions"}.`}
                     </p>
-                    <span className="admin-metric-card__note">Inbox view planned</span>
+                    <Link href="/admin/messages" className="inline-action-link">
+                      Open inbox
+                    </Link>
                   </>
                 ) : (
                   <p className="admin-metric-card__meta">Unavailable right now.</p>

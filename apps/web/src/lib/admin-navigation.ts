@@ -60,16 +60,14 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     label: "Messages",
     href: "/admin/messages",
     description: "Visitor contact inquiries inbox.",
-    implemented: false,
-    plannedTask: "T6.4",
+    implemented: true,
   },
   {
     id: "cloud-demo",
     label: "Cloud Demo",
     href: "/admin/cloud-demo",
     description: "Isolated MongoDB Atlas CRUD demonstration module.",
-    implemented: false,
-    plannedTask: "T6.4",
+    implemented: true,
   },
 ];
 

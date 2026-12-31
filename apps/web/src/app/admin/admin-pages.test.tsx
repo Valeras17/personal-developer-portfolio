@@ -42,6 +42,8 @@ import AdminSkillsPage from "./(workspace)/skills/page";
 import AdminCvPage from "./(workspace)/cv/page";
 import AdminProjectsPage from "./(workspace)/projects/page";
 import AdminMediaPage from "./(workspace)/media/page";
+import AdminMessagesPage from "./(workspace)/messages/page";
+import AdminCloudDemoPage from "./(workspace)/cloud-demo/page";
 
 const SAMPLE_SESSION = {
   authenticated: true as const,
@@ -157,6 +159,8 @@ describe("Admin Server Session Verification & SSR Route Protection", () => {
     await expect(AdminCvPage()).rejects.toThrow("NEXT_REDIRECT:/admin/login");
     await expect(AdminProjectsPage()).rejects.toThrow("NEXT_REDIRECT:/admin/login");
     await expect(AdminMediaPage()).rejects.toThrow("NEXT_REDIRECT:/admin/login");
+    await expect(AdminMessagesPage()).rejects.toThrow("NEXT_REDIRECT:/admin/login");
+    await expect(AdminCloudDemoPage()).rejects.toThrow("NEXT_REDIRECT:/admin/login");
     expect(mocks.redirect).toHaveBeenCalledWith("/admin/login");
   });
 

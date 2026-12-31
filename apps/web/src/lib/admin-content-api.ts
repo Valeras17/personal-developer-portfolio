@@ -1,22 +1,30 @@
-import type {
-  AdminMediaAssetDto,
-  AdminProfileDto,
-  AdminProjectDto,
-  AssociateProjectMediaInput,
-  CreateProjectInput,
-  CreateSkillInput,
-  MediaKind,
-  PatchProfileInput,
-  ProjectStatus,
-  ReorderSkillsInput,
-  SkillDto,
-  SocialLinksInput,
-  UpdateMediaMetadataInput,
-  UpdateProjectInput,
-  UpdateSeoInput,
-  UpdateSkillInput,
-  UploadMediaFieldsInput,
-  UpsertProfileInput,
+import {
+  cloudDemoStatusResponseSchema,
+  type AdminMediaAssetDto,
+  type AdminProfileDto,
+  type AdminProjectDto,
+  type AssociateProjectMediaInput,
+  type CloudDemoEntryDto,
+  type CloudDemoStatusResponse,
+  type ContactMessageDto,
+  type CreateCloudDemoEntryInput,
+  type CreateProjectInput,
+  type CreateSkillInput,
+  type MediaKind,
+  type PaginatedCloudDemoEntriesDto,
+  type PaginatedContactMessagesDto,
+  type PatchProfileInput,
+  type ProjectStatus,
+  type ReorderSkillsInput,
+  type SkillDto,
+  type SocialLinksInput,
+  type UpdateCloudDemoEntryInput,
+  type UpdateMediaMetadataInput,
+  type UpdateProjectInput,
+  type UpdateSeoInput,
+  type UpdateSkillInput,
+  type UploadMediaFieldsInput,
+  type UpsertProfileInput,
 } from "@portfolio/shared";
 import type { AdminApiClient, AdminApiErrorInfo, AdminApiResult } from "./admin-api-client";
 
@@ -95,6 +103,14 @@ export interface AdminContactSummaryResponse {
   unreadCount: number;
 }
 
+export interface AdminContactMessageMutationResponse {
+  message: ContactMessageDto;
+}
+
+export interface AdminCloudDemoEntryMutationResponse {
+  entry: CloudDemoEntryDto;
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -171,6 +187,38 @@ function isAdminContactSummaryResponse(payload: unknown): payload is AdminContac
     isObject(payload.pagination) &&
     typeof payload.pagination.total === "number"
   );
+}
+
+function isPaginatedContactMessagesDto(payload: unknown): payload is PaginatedContactMessagesDto {
+  return (
+    isAdminContactSummaryResponse(payload) &&
+    Array.isArray((payload as { messages?: unknown }).messages)
+  );
+}
+
+function isAdminContactMessageMutationResponse(
+  payload: unknown,
+): payload is AdminContactMessageMutationResponse {
+  return isObject(payload) && isObject(payload.message) && typeof payload.message.id === "string";
+}
+
+function isCloudDemoStatusResponse(payload: unknown): payload is CloudDemoStatusResponse {
+  return cloudDemoStatusResponseSchema.safeParse(payload).success;
+}
+
+function isPaginatedCloudDemoEntriesDto(payload: unknown): payload is PaginatedCloudDemoEntriesDto {
+  return (
+    isObject(payload) &&
+    Array.isArray(payload.entries) &&
+    isObject(payload.pagination) &&
+    typeof payload.pagination.total === "number"
+  );
+}
+
+function isAdminCloudDemoEntryMutationResponse(
+  payload: unknown,
+): payload is AdminCloudDemoEntryMutationResponse {
+  return isObject(payload) && isObject(payload.entry) && typeof payload.entry.id === "string";
 }
 
 export function fetchAdminProfile(
@@ -395,6 +443,102 @@ export function fetchAdminContactSummary(
   return client.get<AdminContactSummaryResponse>("/api/admin/contact?limit=1", {
     validate: isAdminContactSummaryResponse,
   });
+}
+
+export function fetchAdminContactMessages(
+  client: AdminApiClient,
+  query: { isRead?: boolean; page?: number; limit?: number } = {},
+): Promise<AdminApiResult<PaginatedContactMessagesDto>> {
+  const params = new URLSearchParams();
+  if (query.isRead !== undefined) params.set("isRead", String(query.isRead));
+  if (query.page !== undefined) params.set("page", String(query.page));
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+  const qs = params.toString() ? `?${params.toString()}` : "";
+  return client.get<PaginatedContactMessagesDto>(`/api/admin/contact${qs}`, {
+    validate: isPaginatedContactMessagesDto,
+  });
+}
+
+export function updateAdminContactReadState(
+  client: AdminApiClient,
+  id: string,
+  isRead: boolean,
+): Promise<AdminApiResult<AdminContactMessageMutationResponse>> {
+  return client.patch<AdminContactMessageMutationResponse>(
+    `/api/admin/contact/${encodeURIComponent(id)}`,
+    { isRead },
+    {
+      validate: isAdminContactMessageMutationResponse,
+    },
+  );
+}
+
+export function deleteAdminContactMessage(
+  client: AdminApiClient,
+  id: string,
+): Promise<AdminApiResult<AdminDeleteResponse>> {
+  return client.delete<AdminDeleteResponse>(`/api/admin/contact/${encodeURIComponent(id)}`, {
+    validate: isAdminDeleteResponse,
+  });
+}
+
+export function fetchAdminCloudDemoStatus(
+  client: AdminApiClient,
+): Promise<AdminApiResult<CloudDemoStatusResponse>> {
+  return client.get<CloudDemoStatusResponse>("/api/admin/cloud-demo/status", {
+    validate: isCloudDemoStatusResponse,
+  });
+}
+
+export function fetchAdminCloudDemoEntries(
+  client: AdminApiClient,
+  query: { page?: number; limit?: number; category?: string } = {},
+): Promise<AdminApiResult<PaginatedCloudDemoEntriesDto>> {
+  const params = new URLSearchParams();
+  if (query.page !== undefined) params.set("page", String(query.page));
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+  if (query.category && query.category.trim().length > 0) {
+    params.set("category", query.category.trim());
+  }
+  const qs = params.toString() ? `?${params.toString()}` : "";
+  return client.get<PaginatedCloudDemoEntriesDto>(`/api/admin/cloud-demo/entries${qs}`, {
+    validate: isPaginatedCloudDemoEntriesDto,
+  });
+}
+
+export function createAdminCloudDemoEntry(
+  client: AdminApiClient,
+  input: CreateCloudDemoEntryInput,
+): Promise<AdminApiResult<AdminCloudDemoEntryMutationResponse>> {
+  return client.post<AdminCloudDemoEntryMutationResponse>("/api/admin/cloud-demo/entries", input, {
+    validate: isAdminCloudDemoEntryMutationResponse,
+  });
+}
+
+export function updateAdminCloudDemoEntry(
+  client: AdminApiClient,
+  id: string,
+  input: UpdateCloudDemoEntryInput,
+): Promise<AdminApiResult<AdminCloudDemoEntryMutationResponse>> {
+  return client.patch<AdminCloudDemoEntryMutationResponse>(
+    `/api/admin/cloud-demo/entries/${encodeURIComponent(id)}`,
+    input,
+    {
+      validate: isAdminCloudDemoEntryMutationResponse,
+    },
+  );
+}
+
+export function deleteAdminCloudDemoEntry(
+  client: AdminApiClient,
+  id: string,
+): Promise<AdminApiResult<AdminDeleteResponse>> {
+  return client.delete<AdminDeleteResponse>(
+    `/api/admin/cloud-demo/entries/${encodeURIComponent(id)}`,
+    {
+      validate: isAdminDeleteResponse,
+    },
+  );
 }
 
 /**

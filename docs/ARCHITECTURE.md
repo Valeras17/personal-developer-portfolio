@@ -76,7 +76,7 @@ src/
 
 ---
 
-## 3.1 Frontend Modular Structure (`apps/web/src/` — Phase 5 & Phase 6 T6.1–T6.3)
+## 3.1 Frontend Modular Structure (`apps/web/src/` — Completed in Phases 5 & 6)
 
 ```text
 apps/web/src/
@@ -90,16 +90,16 @@ apps/web/src/
 │   ├── contact-client.ts    # Same-origin browser submission client for POST /api/contact (400/429/network handling)
 │   ├── navigation.ts        # Public navigation registry (all 6 public routes active)
 │   ├── admin-api-client.ts  # Reusable same-origin browser AdminApiClient (credentials: "include", in-memory CSRF, 401 hooks, JSON/FormData)
-│   ├── admin-content-api.ts # Typed AdminApiClient wrappers & validators for dashboard, profile, SEO, skills, CV, projects & media
+│   ├── admin-content-api.ts # Typed AdminApiClient wrappers & validators for all admin modules (dashboard, profile, SEO, skills, CV, projects, media, messages, cloud-demo)
 │   ├── admin-auth-server.ts # Server-side session verification forwarding request cookies to GET /api/auth/me (fail-closed)
-│   └── admin-navigation.ts  # Admin workspace navigation registry (Overview, Profile & SEO, Skills, CV, Projects, Media active; T6.4 guarded)
+│   └── admin-navigation.ts  # Admin workspace navigation registry (all 8 workspace routes active)
 ├── components/
 │   ├── layout/              # Reusable Container (forwards ARIA/HTML attrs), SiteHeader, SiteFooter, SiteShell
 │   ├── public/              # Server-rendered StateNotice (empty/unavailable), SocialLinksList, PageLoading
 │   ├── projects/            # ProjectsFilterGallery (technology filter) & ProjectImageGallery (keyboard lightbox)
 │   ├── contact/             # Accessible ContactForm reusing @portfolio/shared contactSubmissionSchema
 │   ├── seo/                 # Typed JsonLdScript rendering escaped application/ld+json
-│   └── admin/               # AdminAuthContext, AdminWorkspaceShell, AdminLoginForm, AdminDashboardView, AdminProfileSeoView, AdminSkillsView, AdminCvView, AdminProjectsView, AdminMediaView
+│   └── admin/               # AdminAuthContext, AdminWorkspaceShell, AdminLoginForm, AdminDashboardView, AdminProfileSeoView, AdminSkillsView, AdminCvView, AdminProjectsView, AdminMediaView, AdminMessagesView, AdminCloudDemoView
 └── app/
     ├── globals.css          # Base reset, typography, layout primitives, admin shell & form styles, responsive & reduced-motion CSS
     ├── layout.tsx           # RootLayout: next/font/google (Space Grotesk + IBM Plex Sans), default OG/Twitter/robots, SkipLink
@@ -125,6 +125,8 @@ apps/web/src/
             ├── cv/          # Protected /admin/cv (PDF CV upload, active assignment & archived deletion)
             ├── projects/    # Protected /admin/projects (Projects CRUD & per-project media upload/reorder/alt-text)
             ├── media/       # Protected /admin/media (Media Manager library for images, videos, PDFs)
+            ├── messages/    # Protected /admin/messages (Paginated Contact Messages inbox with read/unread & delete)
+            ├── cloud-demo/  # Protected /admin/cloud-demo (Isolated MongoDB Atlas status & CRUD demonstration)
             └── error.tsx    # Safe admin error boundary without leaking internals
 ```
 
@@ -146,6 +148,9 @@ Using the `(public)` App Router route group keeps the public header/footer clean
 - **Admin Projects CRUD & Media Manager UI (`T6.3`):**
   - `/admin/projects` (`AdminProjectsView`) manages full project lifecycle via `GET`/`POST /api/admin/projects`, `PATCH`/`DELETE /api/admin/projects/:id`, and atomic project media association/ordering via `PUT /api/admin/projects/:id/media` alongside inline direct uploads (`POST /api/admin/media/upload`) and alt-text/caption edits (`PATCH /api/admin/media/:id`). Draft projects remain strictly `404` for unauthenticated visitors while Owner previews work via authenticated `/media/:id`.
   - `/admin/media` (`AdminMediaView`) manages local images (JPG/PNG/WebP), short videos (MP4/WebM with native `<video controls preload="metadata">` HTTP `Range` preview), and PDF documents via `GET /api/admin/media`, `POST /api/admin/media/upload`, `PATCH /api/admin/media/:id`, and `DELETE /api/admin/media/:id` (protecting active CV and OG image assets from deletion per server `409 MEDIA_IN_USE`).
+- **Admin Contact Inbox & Isolated MongoDB Atlas Cloud Demo (`T6.4`):**
+  - `/admin/messages` (`AdminMessagesView`) renders the paginated visitor inbox via `GET /api/admin/contact`, `PATCH /api/admin/contact/:id` (read/unread toggle with CSRF), and `DELETE /api/admin/contact/:id` (confirmed delete with CSRF), rendering all visitor fields strictly as escaped React text.
+  - `/admin/cloud-demo` (`AdminCloudDemoView`) displays live MongoDB Atlas connection state (`GET /api/admin/cloud-demo/status`) with graceful `disabled`/`unavailable` fallback and live reconnection without server restart; when connected, provides full CSRF-protected CRUD and exact-category filtering over `/api/admin/cloud-demo/entries` strictly isolated from PostgreSQL.
 
 ---
 
