@@ -140,7 +140,7 @@ Select an option:
 .\scripts\deployment\deploy-to-phone.ps1 -DeviceSerial RCFU5L7D6LNF6LKB -ForceReinstallDeps
 ```
 
-> **Note for T7.2 first production deploy:** The Phase 0 `~/portfolio/config/.env` (`chmod 600`) currently defines `NODE_ENV`, `PORT`, `HOST`, `DATABASE_URL`, `DATA_DIR`, and `MEDIA_STORAGE_DIR`. Before starting Express API in production (`T7.2`), add the required Phase 4–6 production keys (`SESSION_SECRET`, `CSRF_SECRET`, `TOTP_ENCRYPTION_KEY`, `PUBLIC_SITE_URL`, `TRUST_PROXY_HOPS`, and optional `MONGODB_URI`) directly on the phone without exposing secrets in Git or chat.
+> **Production env status (verified 2026-12-31 in T7.2):** `~/portfolio/config/.env` (`chmod 600`, owned by `u0_a388`) now contains `NODE_ENV=production`, `PORT`, `HOST`, `DATABASE_URL`, `DATA_DIR`, `MEDIA_STORAGE_DIR`, `TRUST_PROXY_HOPS=2`, `COOKIE_SECURE=auto`, `COOKIE_SAMESITE=lax`, `SESSION_COOKIE_NAME=portfolio_session`, `SESSION_TTL_HOURS=24`, `TOTP_ISSUER`, `PUBLIC_SITE_URL=http://127.0.0.1:8081` (update to active Cloudflare URL/custom domain in T7.3/T7.4), on-device CSPRNG `SESSION_SECRET`, `CSRF_SECRET`, and `TOTP_ENCRYPTION_KEY`, plus blank optional `MONGODB_URI=` (configure with real Atlas SRV URI before T7.4 Cloud Demo testing). Never print or commit secret values.
 
 ---
 
@@ -170,9 +170,12 @@ Ensure SQL migrations have been applied first (`npm run db:migrate --workspace=@
   ```bash
   npm run owner:bootstrap --workspace=@portfolio/api
   ```
-- **Production compiled build (Termux / Linux):**
+- **Production compiled build (Termux / Linux — run directly inside an interactive Termux TTY on the phone so password, TOTP key, and recovery codes never pass through ADB logs or AI chat):**
   ```bash
-  npm run owner:bootstrap:prod --workspace=@portfolio/api
+  export PREFIX="/data/data/com.termux/files/usr"
+  pg_isready -h 127.0.0.1 -p 5432 >/dev/null 2>&1 || pg_ctl -D "$PREFIX/var/lib/postgresql" -l "$HOME/portfolio/data/logs/postgres.log" start
+  set -a && . "$HOME/portfolio/config/.env" && set +a
+  cd "$HOME/portfolio/app" && npm run owner:bootstrap:prod --workspace=@portfolio/api
   ```
 
 > **Security rules enforced by the CLI:**

@@ -107,7 +107,10 @@ function Write-Phase {
 }
 
 function Write-Info {
-    param([Parameter(Mandatory = $true)][string]$Message)
+    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Message)
+    if ([string]::IsNullOrWhiteSpace($Message)) {
+        return
+    }
     Write-Host "  [INFO] $Message" -ForegroundColor Gray
 }
 
