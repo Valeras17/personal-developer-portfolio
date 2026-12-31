@@ -3,7 +3,8 @@
 **Project Status:** `IN PROGRESS — PHASE 7 (PHONE PRODUCTION ENVIRONMENT — REALME GT NEO 3)`  
 **Active Task:** `T7.2 — Deploy application to Realme GT Neo 3, apply Drizzle SQL migrations to portfolio_db, bootstrap Owner account + TOTP 2FA`
 
-> Legend: `- [x] ~~Completed task~~` · `- [ ]` Pending task · Only one task is marked `[IN PROGRESS]` at a time.
+> Legend: `- [x] ~~Completed task~~` · `- [ ]` Pending task · Only one task is marked `[IN PROGRESS]` at a time.  
+> Execution policy: Follow `AGENTS.md` (including Section 4 Skills discovery/evaluation/reporting and Context7 docs) on every specialized task, and record significant Skills/Context7 outcomes in `docs/AI_PROCESS.md`.
 
 ---
 

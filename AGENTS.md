@@ -38,8 +38,34 @@ This file is the single permanent rulebook for the **Personal Developer Portfoli
 
 ## 4. Skills-First & Context7 Mandatory Policies
 
-- **Skills-first (continuous):** Before starting a new specialized technical domain (UI design, React/Next.js, PostgreSQL, MongoDB, testing, QA/Agentic Browsing), inspect relevant local/official Skills (`SKILL.md`), verify source reputation and security, apply them, and record significant selections in `docs/AI_PROCESS.md`. Never blindly install unverified third-party Skills.
-- **Context7 (mandatory for version-dependent APIs):** Before implementing, configuring, or debugging library/framework behavior (Next.js, Express, Drizzle, PostgreSQL drivers, MongoDB driver, `otplib`, Cloudflare, Playwright), resolve the library ID (`resolve-library-id`) and query current docs (`query-docs`). Never fabricate APIs or claim a lookup that did not occur.
+Skills and Context7 serve distinct, complementary roles: **Skills** provide specialized workflows and operational procedures; **Context7** provides up-to-date, version-specific library and framework documentation. Use both together whenever a task benefits from them.
+
+### 4.1 Mandatory Skills Discovery, Evaluation & Practical Usage
+
+Skill discovery is continuous across the entire project lifecycle — never a one-time setup step. A Skill selected for an earlier task does not automatically cover unrelated future domains.
+
+For every specialized technical task (e.g., UI/UX, React/Next.js, Express, PostgreSQL, MongoDB, auth/security, media streaming, SEO, accessibility, Windows -> Termux deployment, testing, Playwright, Lighthouse/Chrome DevTools, Agentic Browsing, ARTEMIS mobile QA):
+
+1. **Identify technical domains:** Determine which technical domains are involved and what specialized Skills could materially improve implementation, configuration, or verification.
+2. **Search established sources:** Check available local/workspace (`.agents/skills/`), global (`~/.gemini/config/`), and built-in Skills first, then search relevant external sources already approved by project policy: **Antigravity Marketplace**, **Skills.sh** (`https://skills.sh/`), maintained GitHub Agent Skills repositories, and official framework/tool vendor repositories.
+3. **Inspect `SKILL.md` before selection or installation:** Read the actual `SKILL.md` instructions (and inspect any bundled scripts or dependencies) of promising candidates. Evaluate relevance, instruction quality, maintenance, target compatibility, security, and practical usefulness. Never blindly install or execute unverified third-party Skills; avoid unnecessary installations; load Skills progressively on demand; create a project-local Skill only when a repeatable workflow has no suitable existing Skill.
+4. **Apply selected Skills in practice:** Follow the procedures, constraints, and verification steps of selected Skills during actual execution — do not treat discovery as a reporting-only checkbox.
+5. **Justify non-selection objectively:** If no Skill is selected for a specialized task, explain objectively which sources were searched, which candidates were inspected, and why none provided sufficient practical value, compatibility, or trustworthiness for the task. Generic statements such as "no Skill was needed" are prohibited.
+6. **Strict anti-fabrication & evidence honesty:** Never invent searches, inspected files, available Skills, selection decisions, or practical usage. Explicitly separate verified actions from assumptions and genuine access, compatibility, security, or availability limitations.
+7. **Mandatory per-task Skills report & logging:** Include a concise Skills report in every specialized task summary covering:
+   - Relevant technical domain(s).
+   - Sources actually searched.
+   - Promising Skills discovered and inspected.
+   - Selected Skills and how they were applied (if any).
+   - Specific objective reasons if no Skill was selected.
+   - Any genuine access, compatibility, security, or availability limitations.
+
+   Record significant Skill searches, selections, practical usage, and justified non-selections in `docs/AI_PROCESS.md`.
+
+### 4.2 Context7 — Mandatory Version-Specific Documentation
+
+- Before implementing, configuring, or debugging library/framework behavior (Next.js, React, Express, Drizzle, PostgreSQL drivers, MongoDB driver, `otplib`, `@node-rs/argon2`, `multer`, `express-rate-limit`, npm CLI, Cloudflare, Playwright, etc.), resolve the library ID (`resolve-library-id`) and query current docs (`query-docs`) with the installed/target version when applicable.
+- If Context7 is unavailable, consult the official library documentation and report the limitation. Never fabricate APIs or claim a Context7 lookup that did not occur.
 
 ---
 
@@ -66,7 +92,7 @@ This file is the single permanent rulebook for the **Personal Developer Portfoli
 
 - `docs/TASKS.md` is the **single source of truth** for execution progress. Do not create a duplicate `PROGRESS.md`.
 - Maintain **one clearly marked active task** (`[IN PROGRESS]`). Mark completed tasks with `- [x] ~~Task description~~` only after verification passes.
-- **Context management per task:** Read `AGENTS.md` -> read active task in `docs/TASKS.md` -> read only relevant spec/architecture sections -> load relevant Skill/Context7 docs -> implement -> verify -> update `docs/TASKS.md`.
+- **Context management per task:** Read `AGENTS.md` -> read active task in `docs/TASKS.md` -> read only relevant spec/architecture sections -> discover, evaluate, and apply relevant Skills (Section 4.1) & query Context7 docs (Section 4.2) -> implement -> verify -> update `docs/TASKS.md` and `docs/AI_PROCESS.md` (when significant) -> report verification and Skills evidence.
 - **Git hygiene:**
   1. Check `git status` and branch (`main`) before starting a task.
   2. Never stage unrelated files or secrets.
