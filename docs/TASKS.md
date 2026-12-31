@@ -1,7 +1,7 @@
 # Development Execution Plan — Personal Developer Portfolio
 
 **Project Status:** `IN PROGRESS — PHASE 7 (PHONE PRODUCTION ENVIRONMENT — REALME GT NEO 3)`  
-**Active Task:** `T7.1 — Finalize Windows -> Termux build & deploy script (scripts/deployment/deploy-to-phone.ps1) preserving native Android ARM64 backend dependencies`
+**Active Task:** `T7.2 — Deploy application to Realme GT Neo 3, apply Drizzle SQL migrations to portfolio_db, bootstrap Owner account + TOTP 2FA`
 
 > Legend: `- [x] ~~Completed task~~` · `- [ ]` Pending task · Only one task is marked `[IN PROGRESS]` at a time.
 
@@ -59,8 +59,8 @@
 
 ## Phase 7 — Phone Production Environment (Realme GT Neo 3)
 
-- [ ] **[IN PROGRESS]** T7.1 — Finalize Windows -> Termux build & deploy script (`scripts/deployment/deploy-to-phone.ps1`) preserving native Android ARM64 backend dependencies
-- [ ] T7.2 — Deploy application to Realme GT Neo 3, apply Drizzle SQL migrations to `portfolio_db`, bootstrap Owner account + TOTP 2FA
+- [x] ~~T7.1 — Finalize Windows -> Termux build & deploy script (`scripts/deployment/deploy-to-phone.ps1`) preserving native Android ARM64 backend dependencies~~ _(Verified 2026-12-31: implemented PowerShell 5.1+ `scripts/deployment/deploy-to-phone.ps1` with fail-fast ADB device validation, Windows monorepo build, two-stage `manifests/` + `runtime-artifacts/` layout, Windows `sharp`/`@img`/`@next/swc-*` stripping + zero-native-binary/zero-secret staging gate, `--format=gnutar` archive (`3.59 MB`), binary-safe ADB transfer + SHA-256 verification, native Android ARM64 backend `node_modules` preservation/install via `npm ci --omit=dev --workspace=@portfolio/api --workspace=@portfolio/shared`, atomic artifact swap preserving `~/portfolio/config/.env` and `~/portfolio/data/media`, and post-deploy ARM64 `@node-rs/argon2` + module checks; verified via full `-DryRun` live read-only preflight on Realme GT Neo 3 `RCFU5L7D6LNF6LKB`, real 3.59 MB archive ADB transfer + SHA-256 + Termux GNU `tar 1.35` zero-warning check, local two-stage `npm ci` + pure-JS Next.js standalone HTTP `200` smoke test without `sharp`/`@img`, and negative guard checks; phone production `~/portfolio/app` left untouched for T7.2)_
+- [ ] **[IN PROGRESS]** T7.2 — Deploy application to Realme GT Neo 3, apply Drizzle SQL migrations to `portfolio_db`, bootstrap Owner account + TOTP 2FA
 - [ ] T7.3 — Verify `portfolio.sh` start/stop menu, dependency ordering, readiness checks, duplicate-start guard, and clean restart via ADB/Termux
 - [ ] T7.4 — Verify end-to-end public access via Cloudflare Tunnel (SSR pages, API, admin login + 2FA, image/PDF/video Range playback, MongoDB Atlas live CRUD)
 

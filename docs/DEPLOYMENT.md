@@ -106,12 +106,41 @@ Select an option:
 
 ## 6. Cross-Platform Build & Deploy Policy
 
-- Next.js 16 SWC compiler binaries are not published for Android ARM64.
+- Next.js 16 SWC compiler binaries are not published for Android ARM64, and Next.js 16.5.3 Turbopack standalone tracing still bundles host `sharp` (`@img/sharp-win32-x64`) on self-hosted Windows builds even with `images: { unoptimized: true }`.
 - **Always build on Windows:** `npm run build` produces:
   - `packages/shared/dist/` (pure JS)
-  - `apps/api/dist/` (pure JS)
-  - `apps/web/.next/standalone/` + `.next/static/` + `public/` (pure JS standalone server)
-- **Never copy Windows `node_modules` to Android.** Deploy built JS artifacts + `package.json` / `package-lock.json` via `scripts/deployment/deploy-to-phone.ps1` (Phase 7) and run `npm ci --omit=dev --workspace=@portfolio/api` natively inside Termux so ARM64 binaries (such as `@node-rs/argon2-android-arm64`) match Android Node 24.
+  - `apps/api/dist/` (pure JS) + `apps/api/drizzle/` (SQL migrations)
+  - `apps/web/.next/standalone/` + `.next/static/` + `public/` (standalone server)
+- **Never copy Windows `node_modules` or native binaries to Android.** Deploy exclusively via `scripts/deployment/deploy-to-phone.ps1`, which enforces:
+  1. **Fail-fast ADB targeting:** Auto-selects the attached phone only when exactly one authorized device is connected; requires explicit `-DeviceSerial <serial>` when multiple devices are attached.
+  2. **Two-stage pure-JS bundle (`manifests/` + `runtime-artifacts/`):**
+     - `manifests/` holds root `package.json`, `package-lock.json`, and workspace manifests (`packages/shared/package.json`, `apps/api/package.json`, `apps/web/package.json`) so Termux `npm ci --omit=dev --workspace=@portfolio/api --workspace=@portfolio/shared --no-audit --no-fund` installs native Android ARM64 backend dependencies (`@node-rs/argon2-android-arm64`, `pg`, `drizzle-orm`, `express`, `mongodb`, `otplib`, `multer`, `zod`, `@portfolio/shared`) cleanly without installing Next.js, devDependencies, or `sharp`.
+     - `runtime-artifacts/` holds `packages/shared/dist`, `apps/api/dist`, `apps/api/drizzle`, and `apps/web` (`package.json`, `server.js`, `.next` + `.next/static`, `public`, and standalone pure-JS `apps/web/node_modules` stripped of `sharp`, `@img`, `@next/swc-*`, and `@next/safe-image-optimization*`). Swapping `runtime-artifacts/` **after** `npm ci` prevents npm workspace cleanup from deleting `apps/web/node_modules`.
+  3. **Fail-fast binary & secret hygiene gate:** Rejects any staged `.node`, `.dll`, `.exe`, `.so`, `.dylib`, `.pdb`, `.lib`, `.a`, `.wasm`, forbidden native packages (`sharp`, `@img`, `@node-rs`, `*win32*`, `*msvc*`), root/API Windows `node_modules`, or secret files (`.env`, `*.key`, `*.pem`).
+  4. **GNU tar packaging & bit-exact ADB transfer:** Packages with Windows `tar --format=gnutar -czf` (avoids `LIBARCHIVE.creationtime` warnings on Termux GNU `tar 1.35`), transfers via `adb push` + `cat /data/local/tmp/... | run-as com.termux` pipe, verifies matching SHA-256 on the phone, removes `/data/local/tmp/` immediately, and extracts with `tar --warning=no-unknown-keyword --no-same-owner --no-same-permissions`.
+  5. **Native Android ARM64 dependency preservation:** Compares `deploy-meta.json` (`backendManifestsSha256`) and runs a live `@node-rs/argon2` ARM64 `hash()` + `verify()` smoke check; when manifests are unchanged and ARM64 Argon2id passes (and `-ForceReinstallDeps` is not set), existing `~/portfolio/app/node_modules` is preserved untouched across code-only deployments.
+  6. **Config & data protection + live-swap guard:** Never modifies `~/portfolio/config/.env`, `~/portfolio/data/media`, `~/portfolio/data/logs`, PostgreSQL data, or Nginx config (verifies `.env` stat before/after deploy). Refuses to hot-swap while Express API or Next.js is running unless `-RestartServices` is explicitly passed.
+
+### Deploy Script Usage (`scripts/deployment/deploy-to-phone.ps1`)
+
+```powershell
+# Preview build, binary-hygiene gate, archive creation, and read-only phone preflight (no changes to phone)
+.\scripts\deployment\deploy-to-phone.ps1 -DryRun
+
+# Package & verify deployment archive locally without requiring a connected phone
+.\scripts\deployment\deploy-to-phone.ps1 -PackageOnly
+
+# Deploy to Realme GT Neo 3 (preserves ARM64 backend node_modules when lockfile/manifests are unchanged)
+.\scripts\deployment\deploy-to-phone.ps1 -DeviceSerial RCFU5L7D6LNF6LKB
+
+# Deploy and stop/start running services via ~/portfolio.sh
+.\scripts\deployment\deploy-to-phone.ps1 -DeviceSerial RCFU5L7D6LNF6LKB -RestartServices
+
+# Force clean native Termux reinstall of backend ARM64 dependencies
+.\scripts\deployment\deploy-to-phone.ps1 -DeviceSerial RCFU5L7D6LNF6LKB -ForceReinstallDeps
+```
+
+> **Note for T7.2 first production deploy:** The Phase 0 `~/portfolio/config/.env` (`chmod 600`) currently defines `NODE_ENV`, `PORT`, `HOST`, `DATABASE_URL`, `DATA_DIR`, and `MEDIA_STORAGE_DIR`. Before starting Express API in production (`T7.2`), add the required Phase 4–6 production keys (`SESSION_SECRET`, `CSRF_SECRET`, `TOTP_ENCRYPTION_KEY`, `PUBLIC_SITE_URL`, `TRUST_PROXY_HOPS`, and optional `MONGODB_URI`) directly on the phone without exposing secrets in Git or chat.
 
 ---
 
