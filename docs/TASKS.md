@@ -1,7 +1,7 @@
 # Development Execution Plan — Personal Developer Portfolio
 
-**Project Status:** `IN PROGRESS — PHASE 8 (T8.1 COMPLETE; T8.2 NOT STARTED)`  
-**Active Task:** `None — T8.1 complete (T8.2 not started)`
+**Project Status:** `IN PROGRESS — PHASE 8 (T8.1 COMPLETE; T8.2 IN PROGRESS)`  
+**Active Task:** `T8.2 — Lighthouse / Chrome DevTools audits (Stage 8C)`
 
 > Legend: `- [x] ~~Completed task~~` · `- [ ]` Pending task · Only one task is marked `[IN PROGRESS]` at a time.  
 > Execution policy: Follow `AGENTS.md` (including Section 4 Skills discovery/evaluation/reporting and Context7 docs) on every specialized task, and record significant Skills/Context7 outcomes in `docs/AI_PROCESS.md`.
@@ -68,8 +68,8 @@
 ## Phase 8 — Comprehensive Testing & QA (5 Mandatory Categories)
 
 - [x] ~~T8.1 — Run full functional test suite (unit, API integration, DB integration, Playwright E2E) and resolve any issues in `docs/BUGS.md`~~ _(Verified 2027-01-01 Stage 8A+8B: fixed `BUG-002` orphan media cleanup + `MEDIA_IN_USE` on project delete, `BUG-003` server-side `media.kind` validation in `ContentService`, `BUG-004` `/cv` Download PDF + Open in new tab controls, and `BUG-005` runtime `metadataBase` + `PUBLIC_SITE_URL_FILE` propagation without trusting `Host` headers; full suite passed 165/165 executed tests — `@portfolio/shared` 5/5, `@portfolio/web` 85/85, `@portfolio/api` 70/70 + 1 optional Atlas skipped on live Docker PG 18 `portfolio_test`, Playwright E2E 5/5 incl. real PNG/MP4/PDF upload, orphan cleanup, HTTP `206` Range, `/cv` download, responsive `1440×900`/`390×844` + 10 screenshots; deploy bundle hygiene gate confirmed `0` Playwright/native binaries; saved `Unit_Test_Cycle_001`, `Unit_Test_Cycle_002`, and `QA_Cycle_001_Functional_And_E2E.xlsx` preserving template SHA-256 & all formulas/DVs/CF; phone redeploy scheduled for Stage 8C)_
-- [ ] T8.2 — Execute Lighthouse / Chrome DevTools audits across **Performance**, **Accessibility**, **Best Practices**, and **SEO**; fix defects and re-verify
-- [ ] T8.3 — Execute **Agentic Browsing** QA (AI browser agent navigating public flows) and **ARTEMIS** real-device mobile verification on Realme GT Neo 3
+- [ ] T8.2 — `[IN PROGRESS]` Execute Lighthouse / Chrome DevTools audits across **Performance**, **Accessibility**, **Best Practices**, and **SEO**; fix defects and re-verify _(Stage 8C baseline complete 2027-01-01: 10 live Lighthouse 13.9.1 Desktop+Mobile audits on `/`, `/projects`, `/projects/test`, `/cv`, `/contact` + `check_contrast.py` saved under `.local-data/qa-lighthouse/stage-8c/`; logged `BUG-006..BUG-010` for Stage 8D fixes + re-verification; `LIM-003` Quick Tunnel `X-Robots-Tag: none` documented)_
+- [ ] T8.3 — Execute **Agentic Browsing** QA (AI browser agent navigating public flows) and **ARTEMIS** real-device mobile verification on Realme GT Neo 3 _(Partial 2027-01-01: Agentic Browsing walkthrough completed via Playwright Chromium `ariaSnapshot` fallback across 7 live routes with screenshots in `.local-data/qa-screenshots/stage-8c-agentic/` after built-in `browser` subagent hit `LIM-002`; ARTEMIS real-device Chrome QA blocked by `LIM-004` — phone screen locked `is_locked: true`)_
 - [ ] T8.4 — Produce complete evidence-backed `docs/QA_REPORT.md`
 
 ## Phase 9 — Deployment Verification & Demonstration
