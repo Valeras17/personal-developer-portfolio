@@ -628,14 +628,20 @@ show_menu() {
     echo ""
     echo "1. Start all services"
     echo "2. Stop all services"
+    echo "3. Status"
+    echo "0. Do not start / Exit to Termux shell"
     echo ""
-    printf "Select an option: "
+    printf "Select an option [0-3]: "
     local choice=""
     if read -r choice; then
         case "$choice" in
             1) echo ""; run_locked start_all ;;
             2) echo ""; run_locked stop_all ;;
-            "") return 0 ;;
+            3) echo ""; show_status ;;
+            0|"")
+                echo "Leaving services untouched. Dropping to Termux shell."
+                return 0
+                ;;
             *)
                 echo "Invalid option. Run 'portfolio menu' or 'portfolio status' anytime."
                 return 1

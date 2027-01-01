@@ -94,7 +94,12 @@ export function createApp(config: ApiConfig, deps: AppDependencies = {}): Expres
       maxPoolSize: config.MONGODB_MAX_POOL_SIZE,
     });
 
-  app.use("/api/health", createHealthRouter(config, mongoConnectionService));
+  app.use(
+    "/api/health",
+    createHealthRouter(config, mongoConnectionService, {
+      ...(deps.db ? { db: deps.db } : {}),
+    }),
+  );
 
   if (deps.db) {
     const passwordService = deps.passwordService ?? new PasswordService();

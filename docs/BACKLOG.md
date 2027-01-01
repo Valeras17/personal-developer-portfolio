@@ -1,13 +1,19 @@
-# Future Features & Post-MVP Backlog
+# Future Features & Post-MVP Backlog (v1.1 Roadmap)
 
 Items recorded here are **explicitly excluded from the approved MVP** and must not be implemented without a separate user decision.
 
-1. **Custom Domain & Persistent Cloudflare Named Tunnel:** Connect a personal domain via a named Cloudflare Tunnel (`CLOUDFLARE_TUNNEL_TOKEN` + `PUBLIC_SITE_URL`) to provide a permanent public URL and enable Google Search Console ownership verification and indexing.
-2. **Google Gemini API Integration:** Optional AI-powered portfolio assistant or authoring aid for drafting/refining project descriptions in the admin panel.
-3. **Additional Administrator / Editor Roles (RBAC):** Multi-user support beyond the single Owner account.
-4. **Internationalization (i18n):** Multi-language public portfolio (e.g., English + additional locale) building on the clean separation of content data.
-5. **Migration to a Dedicated Linux Server:** Move the portable Docker/systemd deployment from Realme GT Neo 3 / Termux to a stronger Linux VPS or home server.
-6. **Expanded Content & Media Capabilities:** Rich markdown/MDX editor enhancements, blog/articles section, automated image transcoding pipeline, or optional object storage adapter.
-7. **Microservices Extraction:** Only if a future feature independently justifies process separation.
-8. **Automated Backup Subsystem:** Scheduled encrypted database + media off-device snapshots.
-9. **GitHub Project Import:** Allow the portfolio owner to provide a GitHub repository URL and automatically generate a project draft by extracting available information from the repository, README, metadata, technologies, documentation, links, and available visual assets. The owner reviews and edits the generated draft before publishing; demonstration videos can be uploaded separately when needed.
+## Prioritized Post-MVP v1.1 Roadmap
+
+1. **Free Permanent Domain + Cloudflare Named Tunnel:** Connect a free or custom permanent domain via a Cloudflare Named Tunnel (`CLOUDFLARE_TUNNEL_TOKEN` + permanent `PUBLIC_SITE_URL`) for stable public URLs, SEO continuity, and Google Search Console ownership verification.
+2. **GitHub Project Importer:** Allow the portfolio owner to import a GitHub repository into an editable draft project in `/admin` using deterministic GitHub REST API, README, metadata, and media fetching, with an optional LLM text structurer. The owner reviews and edits every draft before publishing; demonstration videos can be uploaded separately.
+3. **Visitor Analytics & Activity Log:** Privacy-conscious tracking of visitor IP/device/routes/timestamp in `/admin`, including bot filtering and a configurable data retention TTL.
+4. **Admin Server / Phone Health Monitor:** Live host telemetry panel in `/admin` reporting CPU, RAM, storage, and battery status for the Realme GT Neo 3 (or standard Linux host).
+5. **Multi-Language Internationalization (i18n):** Public portfolio localization across `EN`, `RU`, `HE`, and `KO`, building on the clean separation between UI chrome and stored content.
+6. **Single Restricted `Editor` Role:** Add one secondary non-owner account with scoped content-editing permissions (strictly excluding security settings, credentials, infrastructure controls, and user management).
+7. **AI Assistant:** Optional Gemini-powered portfolio assistant or content authoring aid for drafting and refining project descriptions inside `/admin`.
+8. **Owner Telegram Notifications:** Instant Telegram bot alerts to the Owner for new contact form submissions and optional service health events.
+
+## Explicitly Excluded for Now
+
+- **Blog / Articles:** Excluded by user decision for the current post-MVP roadmap.
+- **Automated Backups:** Excluded by user decision for the current post-MVP roadmap.
