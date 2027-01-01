@@ -455,15 +455,18 @@ describeDb("Media Storage, Uploads, CV & HTTP Range Delivery (Supertest + Postgr
     expect(cv1Res.body.media.isActiveCv).toBe(true);
     const cv1Id = cv1Res.body.media.id as string;
 
-    // Public delivery of active CV works (inline and ?download=1 attachment)
+    // Public delivery of active CV works (inline with PDF viewer-compatible CSP, and ?download=1 attachment)
     const pubCv = await request(app).get(`/media/${cv1Id}`);
     expect(pubCv.status).toBe(200);
     expect(pubCv.headers["content-type"]).toBe("application/pdf");
     expect(pubCv.headers["content-disposition"]).toContain("inline;");
+    expect(pubCv.headers["content-security-policy"]).toContain("frame-ancestors 'self'");
+    expect(pubCv.headers["content-security-policy"]).toContain("object-src 'self'");
 
     const pubCvDownload = await request(app).get(`/media/${cv1Id}?download=1`);
     expect(pubCvDownload.status).toBe(200);
     expect(pubCvDownload.headers["content-disposition"]).toContain("attachment;");
+    expect(pubCvDownload.headers["content-security-policy"]).toContain("object-src 'none'");
 
     // Active CV cannot be accidentally deleted -> 409 MEDIA_IN_USE
     const delActiveCv = await request(app)

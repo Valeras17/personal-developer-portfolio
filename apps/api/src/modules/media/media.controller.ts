@@ -159,6 +159,15 @@ export function createMediaController(deps: MediaControllerDeps) {
           target.isPubliclyAccessible ? "public, max-age=3600" : "private, no-store",
         );
 
+        if (target.mimeType === "application/pdf" && !forceDownload) {
+          // Permit browser-native inline PDF viewers inside same-origin frames (Helmet's
+          // default `object-src 'none'` blocks Chromium's built-in PDF viewer in <iframe>).
+          res.setHeader(
+            "Content-Security-Policy",
+            "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; object-src 'self'; style-src 'self' 'unsafe-inline'",
+          );
+        }
+
         // HTTP byte-range delivery applies strictly to video media.
         if (target.kind === "video") {
           res.setHeader("Accept-Ranges", "bytes");

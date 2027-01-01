@@ -101,9 +101,17 @@ export class LocalMediaStorageService {
         if (code === "EEXIST") {
           throw new StorageKeyExistsError(storageKey);
         }
-        if (code === "EXDEV" || code === "EPERM" || code === "ENOTSUP") {
-          // Cross-filesystem fallback using exclusive wx file handle + streaming copy.
-          await this.exclusiveStreamCopy(tempPath, destPath, storageKey);
+        if (
+          code === "EXDEV" ||
+          code === "EPERM" ||
+          code === "ENOTSUP" ||
+          code === "EACCES" ||
+          code === "ENOSYS"
+        ) {
+          // Fallback when hard-linking is unavailable or restricted (e.g., cross-device mounts,
+          // Android SELinux link(2) EACCES, or protected_hardlinks). Exclusive copy preserves
+          // non-overwrite guarantees and still surfaces genuine destination permission failures.
+          await this.exclusiveCopy(tempPath, destPath, storageKey);
         } else {
           throw err;
         }
@@ -113,37 +121,19 @@ export class LocalMediaStorageService {
     }
   }
 
-  private async exclusiveStreamCopy(
+  private async exclusiveCopy(
     srcPath: string,
     destPath: string,
     storageKey: string,
   ): Promise<void> {
-    let destHandle: fs.FileHandle | null = null;
     try {
-      destHandle = await fs.open(destPath, "wx");
+      await fs.copyFile(srcPath, destPath, fsSync.constants.COPYFILE_EXCL);
     } catch (err: unknown) {
       if ((err as { code?: string }).code === "EEXIST") {
         throw new StorageKeyExistsError(storageKey);
       }
       throw err;
     }
-
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const readStream = fsSync.createReadStream(srcPath);
-        const writeStream = destHandle!.createWriteStream({ autoClose: false });
-
-        readStream.on("error", reject);
-        writeStream.on("error", reject);
-        writeStream.on("finish", resolve);
-        readStream.pipe(writeStream);
-      });
-    } catch (err) {
-      await destHandle.close().catch(() => {});
-      await this.safeUnlink(destPath);
-      throw err;
-    }
-    await destHandle.close();
   }
 
   /**

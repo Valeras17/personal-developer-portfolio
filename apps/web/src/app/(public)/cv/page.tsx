@@ -23,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata({
     title: "Resume / CV",
     description: hasDeliverableCv
-      ? `Download or view the current resume${profile?.fullName ? ` for ${profile.fullName}` : ""}.`
+      ? `View the current resume${profile?.fullName ? ` for ${profile.fullName}` : ""}.`
       : "Resume and curriculum vitae availability.",
     pathname: "/cv",
     siteName: profile?.fullName || undefined,
@@ -91,26 +91,12 @@ export default async function CvPage() {
             </p>
           </div>
 
-          <p className="cv-sheet__description">
-            Download the latest published resume or open it directly in your browser.
-          </p>
-
-          <div className="action-row">
-            <a
-              href={`/media/${activeCvId}?download=1`}
-              download={fileInfo?.filename || undefined}
-              className="btn-primary"
-            >
-              Download resume
-            </a>
-            <a
-              href={`/media/${activeCvId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-secondary"
-            >
-              Open in browser
-            </a>
+          <div className="cv-viewer">
+            <iframe
+              src={`/media/${activeCvId}#view=FitH`}
+              title={fileInfo?.filename || "Curriculum Vitae (PDF)"}
+              className="cv-viewer__frame"
+            />
           </div>
         </div>
       )}

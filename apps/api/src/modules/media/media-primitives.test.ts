@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { isIfRangeSatisfied, parseSingleByteRange } from "./http-range.js";
 import { detectFileSignatureFromBuffer, validateAndNormalizeFilename } from "./magic-bytes.js";
 import {
@@ -22,6 +22,7 @@ describe("Magic-byte detection, filename validation, storage safety & HTTP Range
   const tempRoots: string[] = [];
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     for (const dir of tempRoots.splice(0)) {
       await fs.rm(dir, { recursive: true, force: true });
     }
@@ -98,6 +99,55 @@ describe("Magic-byte detection, filename validation, storage safety & HTTP Range
     } finally {
       await fs.unlink(outsideFile).catch(() => {});
     }
+  });
+
+  it("falls back to exclusive copy when fs.link is denied with EACCES (Android SELinux) while preserving non-overwrite and error propagation", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "portfolio-media-eacces-"));
+    tempRoots.push(root);
+
+    const storage = new LocalMediaStorageService(root);
+    await storage.ensureDirectories();
+
+    const eaccesLinkErr = Object.assign(new Error("EACCES: permission denied, link"), {
+      code: "EACCES",
+      syscall: "link",
+    });
+    const linkSpy = vi.spyOn(fs, "link").mockRejectedValue(eaccesLinkErr);
+
+    const pdfPayload = makePdfFixture();
+    const key = storage.generateStorageKey("cv", ".pdf");
+    const tmp1 = path.join(storage.getTempDir(), "cv-eacces-1.tmp");
+    await fs.writeFile(tmp1, pdfPayload);
+
+    await storage.promoteTempFile(tmp1, key);
+    expect(linkSpy).toHaveBeenCalledTimes(1);
+
+    // Destination exists with exact bytes and temp file is removed
+    const resolved = await storage.resolveAndStat(key);
+    expect(resolved).not.toBeNull();
+    expect(resolved!.size).toBe(pdfPayload.length);
+    const storedBytes = await fs.readFile(resolved!.realPath);
+    expect(storedBytes.equals(pdfPayload)).toBe(true);
+    await expect(fs.access(tmp1)).rejects.toThrow();
+
+    // Duplicate promotion under EACCES fallback must still refuse overwrite with StorageKeyExistsError
+    const tmp2 = path.join(storage.getTempDir(), "cv-eacces-2.tmp");
+    await fs.writeFile(tmp2, Buffer.concat([pdfPayload, Buffer.from("extra-bytes")]));
+    await expect(storage.promoteTempFile(tmp2, key)).rejects.toThrow(StorageKeyExistsError);
+    expect((await storage.resolveAndStat(key))?.size).toBe(pdfPayload.length);
+    await expect(fs.access(tmp2)).rejects.toThrow();
+
+    // Genuine destination copy failure must still propagate and clean up temp file
+    const copyErr = Object.assign(new Error("EACCES: destination read-only"), {
+      code: "EACCES",
+      syscall: "copyfile",
+    });
+    vi.spyOn(fs, "copyFile").mockRejectedValueOnce(copyErr);
+    const key3 = storage.generateStorageKey("cv", ".pdf");
+    const tmp3 = path.join(storage.getTempDir(), "cv-eacces-3.tmp");
+    await fs.writeFile(tmp3, pdfPayload);
+    await expect(storage.promoteTempFile(tmp3, key3)).rejects.toThrow(/destination read-only/);
+    await expect(fs.access(tmp3)).rejects.toThrow();
   });
 
   it("parses single HTTP byte ranges accurately and rejects invalid or multi-range headers", () => {

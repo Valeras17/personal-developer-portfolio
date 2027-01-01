@@ -48,7 +48,7 @@ describe("Resume / CV Page (/cv)", () => {
     vi.clearAllMocks();
   });
 
-  it("renders active CV download and open links using public /media/:id without exposing internal paths", async () => {
+  it("embeds the active CV PDF directly via /media/:id without separate download or open links", async () => {
     mocks.getCachedPublicProfile.mockResolvedValue({ ok: true, data: PROFILE_WITH_CV });
     mocks.getCachedPublicCvFileInfo.mockResolvedValue({
       ok: true,
@@ -70,16 +70,14 @@ describe("Resume / CV Page (/cv)", () => {
     expect(screen.getByText("Elena_Vance_Resume.pdf")).toBeInTheDocument();
     expect(screen.getByText("PDF document · 300 KB")).toBeInTheDocument();
 
-    const downloadLink = screen.getByRole("link", { name: "Download resume" });
-    expect(downloadLink).toHaveAttribute(
-      "href",
-      "/media/11111111-1111-4111-8111-111111111111?download=1",
-    );
-    expect(downloadLink).toHaveAttribute("download", "Elena_Vance_Resume.pdf");
+    const frame = screen.getByTitle("Elena_Vance_Resume.pdf");
+    expect(frame.tagName).toBe("IFRAME");
+    expect(frame).toHaveAttribute("src", "/media/11111111-1111-4111-8111-111111111111#view=FitH");
 
-    const openLink = screen.getByRole("link", { name: "Open in browser" });
-    expect(openLink).toHaveAttribute("href", "/media/11111111-1111-4111-8111-111111111111");
-    expect(openLink).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.queryByRole("link", { name: /download resume/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /open (resume|in browser)/i }),
+    ).not.toBeInTheDocument();
 
     expect(container.textContent).not.toContain("storageKey");
     expect(container.textContent).not.toContain(".local-data");
@@ -101,18 +99,18 @@ describe("Resume / CV Page (/cv)", () => {
     const meta = await generateCvMetadata();
     expect(meta.robots).toEqual({ index: false, follow: true });
 
-    const { unmount } = render(await CvPage());
+    const { container, unmount } = render(await CvPage());
     expect(screen.getByText("No resume is currently available")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Download resume" })).not.toBeInTheDocument();
+    expect(container.querySelector("iframe")).toBeNull();
     unmount();
 
     // Active ID present in profile, but HEAD returns 404 -> still safe empty state
     mocks.getCachedPublicProfile.mockResolvedValue({ ok: true, data: PROFILE_WITH_CV });
     mocks.getCachedPublicCvFileInfo.mockResolvedValue({ ok: false, reason: "not_found" });
 
-    render(await CvPage());
+    const { container: missingContainer } = render(await CvPage());
     expect(screen.getByText("No resume is currently available")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Download resume" })).not.toBeInTheDocument();
+    expect(missingContainer.querySelector("iframe")).toBeNull();
   });
 
   it("distinguishes API unavailability from an absent CV", async () => {

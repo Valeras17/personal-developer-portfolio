@@ -10,3 +10,4 @@ Items recorded here are **explicitly excluded from the approved MVP** and must n
 6. **Expanded Content & Media Capabilities:** Rich markdown/MDX editor enhancements, blog/articles section, automated image transcoding pipeline, or optional object storage adapter.
 7. **Microservices Extraction:** Only if a future feature independently justifies process separation.
 8. **Automated Backup Subsystem:** Scheduled encrypted database + media off-device snapshots.
+9. **GitHub Project Import:** Allow the portfolio owner to provide a GitHub repository URL and automatically generate a project draft by extracting available information from the repository, README, metadata, technologies, documentation, links, and available visual assets. The owner reviews and edits the generated draft before publishing; demonstration videos can be uploaded separately when needed.

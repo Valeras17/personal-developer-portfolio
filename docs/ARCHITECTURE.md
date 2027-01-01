@@ -113,7 +113,7 @@ apps/web/src/
     │   ├── skills/          # SSR Skills (/skills) + route-scoped loading.tsx
     │   ├── projects/        # SSR Projects Gallery (/projects + CollectionPage JSON-LD) & Detail (/projects/[slug] + Project JSON-LD + not-found.tsx)
     │   ├── contact/         # SSR Contact (/contact) + validated ContactForm & route-scoped loading.tsx
-    │   └── cv/              # SSR Resume/CV (/cv) backed by /api/profile + /media/:id?download=1 (noindex when absent)
+    │   └── cv/              # SSR Resume/CV (/cv) backed by /api/profile + embedded responsive PDF viewer via /media/:id (noindex when absent)
     └── admin/
         ├── layout.tsx       # Shared noindex/nofollow metadata for all /admin/* routes
         ├── login/page.tsx   # SSR /admin/login (redirects authenticated sessions to /admin; renders 2-step AdminLoginForm)
