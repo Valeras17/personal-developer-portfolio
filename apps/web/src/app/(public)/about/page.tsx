@@ -117,9 +117,9 @@ export default async function AboutPage() {
 
               <div className="about-aside__actions">
                 {about.hasCv && about.activeCvMediaId && (
-                  <a href={`/media/${about.activeCvMediaId}?download=1`} className="btn-primary">
-                    Download resume
-                  </a>
+                  <Link href="/cv" className="btn-primary">
+                    View resume
+                  </Link>
                 )}
                 <Link href="/skills" className="btn-secondary">
                   View skills

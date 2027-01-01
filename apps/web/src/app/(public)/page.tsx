@@ -154,8 +154,9 @@ export default async function HomePage() {
             />
           ) : (
             <ol className="featured-list">
-              {featuredResult.data.projects.map((project) => {
+              {featuredResult.data.projects.map((project, index) => {
                 const primaryImage = project.media.find((asset) => asset.kind === "image");
+                const isFirst = index === 0;
                 return (
                   <li key={project.id} className="featured-item">
                     {primaryImage && (
@@ -167,7 +168,10 @@ export default async function HomePage() {
                         <img
                           src={`/media/${primaryImage.id}`}
                           alt={primaryImage.altText || project.title}
-                          loading="lazy"
+                          width={1280}
+                          height={720}
+                          loading={isFirst ? "eager" : "lazy"}
+                          fetchPriority={isFirst ? "high" : undefined}
                           decoding="async"
                           className="featured-item__image"
                         />

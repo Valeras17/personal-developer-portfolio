@@ -19,7 +19,10 @@ interface E2eContext {
 }
 
 const CONTEXT_PATH = path.resolve(process.cwd(), ".local-data", "e2e-runtime", "context.json");
-const SCREENSHOTS_DIR = path.resolve(process.cwd(), ".local-data", "qa-screenshots", "stage-8b");
+const SCREENSHOTS_DIR = path.resolve(
+  process.cwd(),
+  process.env.E2E_SCREENSHOTS_DIR || path.join(".local-data", "qa-screenshots", "stage-8b"),
+);
 
 function loadE2eContext(): E2eContext {
   return JSON.parse(fs.readFileSync(CONTEXT_PATH, "utf8")) as E2eContext;

@@ -81,7 +81,10 @@ export function ProjectImageGallery({ projectTitle, images }: ProjectImageGaller
                   <img
                     src={`/media/${image.id}`}
                     alt={alt}
+                    width={1280}
+                    height={720}
                     loading={index === 0 ? "eager" : "lazy"}
+                    fetchPriority={index === 0 ? "high" : undefined}
                     decoding="async"
                     className="project-gallery__image"
                   />

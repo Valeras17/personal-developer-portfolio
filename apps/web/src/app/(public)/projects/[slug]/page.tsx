@@ -214,6 +214,8 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                 video.altText ||
                 video.caption ||
                 `${project.title} demonstration video ${index + 1}`;
+              const videoSizeLabel = formatFileSize(video.sizeBytes);
+              const fallbackCaption = `Demonstration video${video.originalFilename ? ` — ${video.originalFilename}` : ""}${videoSizeLabel ? ` (${videoSizeLabel})` : ""}`;
               return (
                 <figure key={video.id} className="project-video-card surface-sheet">
                   <video
@@ -227,9 +229,12 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                     Your browser cannot play this video inline.{" "}
                     <a href={`/media/${video.id}?download=1`}>Download {video.originalFilename}</a>.
                   </video>
-                  {video.caption && (
-                    <figcaption className="project-video__caption">{video.caption}</figcaption>
-                  )}
+                  <figcaption className="project-video__caption">
+                    <span>{video.caption || fallbackCaption}</span>
+                    {video.caption && videoSizeLabel && (
+                      <span className="project-video__meta">{videoSizeLabel}</span>
+                    )}
+                  </figcaption>
                 </figure>
               );
             })}

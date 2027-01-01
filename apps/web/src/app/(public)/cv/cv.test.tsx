@@ -61,7 +61,15 @@ describe("Resume / CV Page (/cv)", () => {
 
     const meta = await generateCvMetadata();
     expect(meta.title).toBe("Resume / CV");
+    expect(meta.description).toBe(
+      "View or download the current PDF resume for Elena Vance — Full-Stack Systems Engineer.",
+    );
     expect(meta.alternates).toEqual({ canonical: "http://127.0.0.1:3000/cv" });
+    expect(meta.openGraph).toMatchObject({
+      title: "Resume / CV | Elena Vance",
+      description: meta.description,
+      url: "http://127.0.0.1:3000/cv",
+    });
     expect(meta.robots).toBeUndefined();
 
     const { container } = render(await CvPage());

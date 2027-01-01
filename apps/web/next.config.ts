@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  // Disable streaming metadata so full <head> tags (description, canonical, OG)
+  // are emitted inside <head> for browsers, Lighthouse, and crawlers alike.
+  htmlLimitedBots: /.*/,
   transpilePackages: ["@portfolio/shared"],
   async rewrites() {
     if (process.env.NODE_ENV !== "development") {

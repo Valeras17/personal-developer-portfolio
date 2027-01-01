@@ -252,10 +252,7 @@ describe("SSR Public Pages (Home, About, Skills)", () => {
     expect(
       screen.getByText("Second paragraph covering frontend engineering and accessibility."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Download resume" })).toHaveAttribute(
-      "href",
-      "/media/11111111-1111-4111-8111-111111111111?download=1",
-    );
+    expect(screen.getByRole("link", { name: "View resume" })).toHaveAttribute("href", "/cv");
     unmount();
 
     mocks.getCachedPublicAbout.mockResolvedValue({

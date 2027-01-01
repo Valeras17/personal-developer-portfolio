@@ -23,8 +23,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata({
     title: "Resume / CV",
     description: hasDeliverableCv
-      ? `View the current resume${profile?.fullName ? ` for ${profile.fullName}` : ""}.`
-      : "Resume and curriculum vitae availability.",
+      ? `View or download the current PDF resume${profile?.fullName ? ` for ${profile.fullName}` : ""}${profile?.headline ? ` — ${profile.headline}` : ""}.`
+      : "Resume and curriculum vitae availability for this developer portfolio.",
     pathname: "/cv",
     siteName: profile?.fullName || undefined,
     robots: profileResult.ok && !hasDeliverableCv ? { index: false, follow: true } : undefined,

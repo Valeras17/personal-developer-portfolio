@@ -106,8 +106,9 @@ export function ProjectsFilterGallery({
         </div>
       ) : (
         <ul className="projects-grid">
-          {filteredProjects.map((project) => {
+          {filteredProjects.map((project, index) => {
             const primaryImage = project.media.find((asset) => asset.kind === "image");
+            const isFirst = index === 0;
             return (
               <li key={project.id} className="project-card surface-sheet">
                 <Link
@@ -119,7 +120,10 @@ export function ProjectsFilterGallery({
                     <img
                       src={`/media/${primaryImage.id}`}
                       alt={primaryImage.altText || project.title}
-                      loading="lazy"
+                      width={1280}
+                      height={720}
+                      loading={isFirst ? "eager" : "lazy"}
+                      fetchPriority={isFirst ? "high" : undefined}
                       decoding="async"
                       className="project-card__image"
                     />

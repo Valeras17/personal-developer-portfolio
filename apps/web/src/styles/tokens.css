@@ -25,7 +25,7 @@
   /* --- Borders & Structural Hairlines --- */
   --color-border-subtle: #e2e8f0;
   --color-border: #d6e0eb; /* 1px architectural hairline */
-  --color-border-strong: #94a3b8; /* Interactive input & focus divider */
+  --color-border-strong: #64748b; /* Interactive input & UI boundary (>= 4.5:1 on white/bg) */
   --border-hairline: 1px solid var(--color-border);
 
   /* --- Accent & Interactive Palette --- */
@@ -40,7 +40,12 @@
   --color-warning: #b45309;
   --color-warning-soft: #fef3c7;
   --color-danger: #b91c1c;
+  --color-danger-hover: #991b1b;
   --color-danger-soft: #fee2e2;
+  --color-danger-surface: #fff5f5;
+  --color-overlay: rgba(15, 23, 42, 0.78);
+  --color-media-stage: #1e293b;
+  --color-blueprint-grid: rgba(214, 224, 235, 0.35);
 
   /* --- Typography Families (next/font injects --font-display & --font-body) --- */
   --font-family-display: var(--font-display), system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -108,6 +113,7 @@
   --focus-ring-color: var(--color-accent);
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
+  --scroll-offset: 5.5rem; /* 64px sticky header + 24px breathing room */
   --touch-target-min: 2.75rem; /* 44px WCAG touch target */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-fast: 160ms;

@@ -379,7 +379,7 @@ describeDb("Media Storage, Uploads, CV & HTTP Range Delivery (Supertest + Postgr
     expect(pubImg.headers["content-type"]).toBe("image/png");
     expect(pubImg.headers["content-length"]).toBe(String(imgBytes.length));
     expect(pubImg.headers["accept-ranges"]).toBe("none");
-    expect(pubImg.headers["cache-control"]).toBe("public, max-age=3600");
+    expect(pubImg.headers["cache-control"]).toBe("public, max-age=2592000, immutable");
     expect(Buffer.compare(pubImg.body as Buffer, imgBytes)).toBe(0);
 
     // Non-video ignores Range header and returns full 200 OK

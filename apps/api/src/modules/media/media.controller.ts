@@ -156,7 +156,7 @@ export function createMediaController(deps: MediaControllerDeps) {
         );
         res.setHeader(
           "Cache-Control",
-          target.isPubliclyAccessible ? "public, max-age=3600" : "private, no-store",
+          target.isPubliclyAccessible ? "public, max-age=2592000, immutable" : "private, no-store",
         );
 
         if (target.mimeType === "application/pdf" && !forceDownload) {
