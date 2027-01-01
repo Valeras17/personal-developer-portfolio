@@ -117,13 +117,21 @@ Remove-Item Env:TEST_DATABASE_URL
 
 Harness (`e2e/support/start-e2e-stack.mjs`) resets `portfolio_test`, applies Drizzle SQL migrations, bootstraps a fresh ephemeral Owner account with TOTP 2FA, spawns compiled `apps/api/dist/server.js` (`:4100`) and Next.js 16 standalone (`:3101`), and exposes a single-origin streaming reverse proxy on `http://127.0.0.1:3100`.
 
-| #   | Test Name                                                                                   | Status | Duration | Verified Flows                                                                                                                                                                  |
-| --- | ------------------------------------------------------------------------------------------- | ------ | -------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `Auth boundary, 2-step TOTP login, logout, and single-use recovery code`                    | Pass   |     1.2s | `/admin` redirect, invalid creds error, real TOTP login, sign out, single-use recovery code login, reuse rejection                                                              |
-| 2   | `Admin CRUD: Profile, SEO, Skills, CV, Projects, Media uploads, Orphan cleanup, Cloud Demo` | Pass   |     2.2s | Profile/SEO save, Skills add/delete, CV PDF upload, draft `404` isolation, PNG/MP4/PDF upload, orphan file cleanup on delete (`BUG-002`), Atlas disabled status                 |
-| 3   | `Public pages, filter, lightbox, 404, /cv download, HTTP 206 video Range, sitemap & robots` | Pass   |    632ms | `/`, `/about`, `/skills`, `/projects` filter+reset, lightbox Escape, `404` slug, HTTP `206` Range (`bytes=0-255`), `/cv` Download PDF attachment, `/sitemap.xml`, `/robots.txt` |
-| 4   | `Contact form validation, submission, and /admin/messages triage`                           | Pass   |    854ms | Inline validation errors, valid submit, inbox read, mark as read, confirmed delete                                                                                              |
-| 5   | `Desktop (1440x900) and Mobile (390x844) responsive checks & screenshots`                   | Pass   |     6.6s | Zero horizontal overflow across 5 routes at both viewports, mobile drawer `aria-expanded` + `Escape` focus restore, 10 full-page PNG screenshots                                |
+| #   | Test Name                                                                                   | Status | Duration |
+| --- | ------------------------------------------------------------------------------------------- | ------ | -------: |
+| 1   | `Auth boundary, 2-step TOTP login, logout, and single-use recovery code`                    | Pass   |     1.2s |
+| 2   | `Admin CRUD: Profile, SEO, Skills, CV, Projects, Media uploads, Orphan cleanup, Cloud Demo` | Pass   |     2.2s |
+| 3   | `Public pages, filter, lightbox, 404, /cv download, HTTP 206 video Range, sitemap & robots` | Pass   |    632ms |
+| 4   | `Contact form validation, submission, and /admin/messages triage`                           | Pass   |    854ms |
+| 5   | `Desktop (1440x900) and Mobile (390x844) responsive checks & screenshots`                   | Pass   |     6.6s |
+
+**Verified flows per E2E test:**
+
+1. `/admin` redirect, invalid credentials error, real TOTP login, sign out, single-use recovery code login, and reuse rejection.
+2. Profile/SEO save, Skills add/delete, CV PDF upload, draft `404` isolation, PNG/MP4/PDF upload, orphan file cleanup on delete (`BUG-002`), and Atlas disabled status.
+3. `/`, `/about`, `/skills`, `/projects` filter + reset, lightbox `Escape`, `404` slug, HTTP `206` Range (`bytes=0-255`), `/cv` Download PDF attachment, `/sitemap.xml`, and `/robots.txt`.
+4. Inline validation errors, valid submit, inbox read, mark as read, and confirmed delete.
+5. Zero horizontal overflow across 5 routes at both viewports, mobile drawer `aria-expanded` + `Escape` focus restore, and 10 full-page PNG screenshots.
 
 Captured local screenshots (gitignored under `.local-data/qa-screenshots/stage-8b/`):
 `desktop-{home,projects,project-detail,cv,contact}.png` and `mobile-{home,projects,project-detail,cv,contact}.png`.

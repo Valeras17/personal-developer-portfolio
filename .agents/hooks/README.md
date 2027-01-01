@@ -18,14 +18,14 @@ Configured in [`.agents/hooks.json`](../hooks.json) using Antigravity's native `
    - `git reset --hard`
    - `git clean -fd` (and equivalent non-dry-run flag permutations such as `-df`, `-f -d`, `-fdx`, `--force -d`)
 3. **Staging recognized secret files (`git add`):**
-   - Environment files: `.env`, `.env.local`, `.env.production`, `.env.*` *(safe templates such as `.env.example`, `.env.sample`, `.env.template`, `.env.dist`, `.env.schema` are allowed)*
-   - Private keys & keystores: `.pem`, `.key`, `.p12`, `.pfx`, `.jks`, `.keystore`, `.kdbx`, `.ovpn`, `.ppk`, `id_rsa`, `id_ed25519`, `id_ecdsa`, `id_dsa` *(public keys ending in `.pub` are allowed)*
-   - Credential/secret/token data files: `.npmrc`, `.netrc`, `.htpasswd`, `.cloudflared/*.json`, and structured data files (`.json`, `.yaml`, `.yml`, `.toml`, `.ini`, `.txt`, `.conf`, `.cfg`) whose names denote secrets, credentials, tokens, or service accounts *(source code and documentation such as `token-service.ts` or `credentials.md` are allowed)*
+   - Environment files: `.env`, `.env.local`, `.env.production`, `.env.*` _(safe templates such as `.env.example`, `.env.sample`, `.env.template`, `.env.dist`, `.env.schema` are allowed)_.
+   - Private keys & keystores: `.pem`, `.key`, `.p12`, `.pfx`, `.jks`, `.keystore`, `.kdbx`, `.ovpn`, `.ppk`, `id_rsa`, `id_ed25519`, `id_ecdsa`, `id_dsa` _(public keys ending in `.pub` are allowed)_.
+   - Credential/secret/token data files: `.npmrc`, `.netrc`, `.htpasswd`, `.cloudflared/*.json`, and structured data files (`.json`, `.yaml`, `.yml`, `.toml`, `.ini`, `.txt`, `.conf`, `.cfg`) whose names denote secrets, credentials, tokens, or service accounts _(source code and documentation such as `token-service.ts` or `credentials.md` are allowed)_.
 
 ## What Remains Allowed
 
-- Normal Git workflows per [AGENTS.md](../../AGENTS.md) Section 7: `git status`, `git diff`, `git log`, `git branch`, `git add` for safe project files, local `git commit`, **ordinary non-destructive fast-forward `git push`** (e.g., `git push origin main` after completing and verifying a substantial logical task), non-destructive `git reset --soft` / `git reset HEAD <file>`, and preview `git clean -nd`.
-- All non-Git shell commands.
+- **Normal Git workflows** per [AGENTS.md](../../AGENTS.md) Section 7: `git status`, `git diff`, `git log`, `git branch`, `git add` for safe project files, local `git commit`, **ordinary non-destructive fast-forward `git push`** (e.g., `git push origin main` after completing and verifying a substantial logical task), non-destructive `git reset --soft` / `git reset HEAD <file>`, and preview `git clean -nd`.
+- **Non-Git shell commands:** All non-Git commands remain permitted.
 
 ## Known Limitations
 

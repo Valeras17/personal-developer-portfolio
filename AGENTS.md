@@ -112,7 +112,7 @@ For every specialized technical task (e.g., UI/UX, React/Next.js, Express, Postg
 ## 7. Task Management & Git Workflow
 
 - `docs/TASKS.md` is the **single source of truth** for execution progress. Do not create a duplicate `PROGRESS.md`.
-- Maintain **one clearly marked active task** (`[IN PROGRESS]`). Mark completed tasks with `- [x] ~~Task description~~` only after verification passes.
+- Maintain **one clearly marked active task** (`[IN PROGRESS]`). Mark completed tasks with `- [x] Task description` (without strikethrough) only after verification passes.
 - **Context management per task:** Read `AGENTS.md` -> read active task in `docs/TASKS.md` -> read only relevant spec/architecture sections -> discover, evaluate, and apply relevant Skills (Section 4.1) & query Context7 docs (Section 4.2) -> implement -> verify -> update `docs/TASKS.md` and `docs/AI_PROCESS.md` (when significant) -> report verification and Skills evidence.
 - **Git hygiene:**
   1. Check `git status` and branch (`main`) before starting a task.
