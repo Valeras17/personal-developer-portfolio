@@ -233,6 +233,7 @@
   Audit **Performance**, **Accessibility**, **Best Practices**, and **SEO**; fix defects and re-verify.
 
   - **Stage 8C Baseline (2027-01-01):** Completed 10 live Lighthouse 13.9.1 Desktop + Mobile audits on `/`, `/projects`, `/projects/test`, `/cv`, and `/contact` plus `check_contrast.py`, saved under `.local-data/qa-lighthouse/stage-8c/`. Logged `BUG-006..BUG-010` for Stage 8D fixes and re-verification; documented `LIM-003` (Quick Tunnel `X-Robots-Tag: none`).
+  - **Stage 8D Local Fixes & Polish (2027-01-02):** Fixed `BUG-006..BUG-010` locally and applied Blueprint Light polish (`check_contrast.py`: 27/27 text + 3/3 borders PASS, `0` hardcoded colors in `globals.css`). Full suites passed (`169/169` incl. Playwright E2E `5/5`). Local compiled Lighthouse scored `100/100/100/100` on 7/8 runs (`desktop-cv` `96/100/100/100`, `mainFrame CLS = 0.000`). Live Realme GT Neo 3 re-verification scheduled for Stage 8E.
 
 - [ ] **T8.3 — Agentic Browsing QA and ARTEMIS real-device mobile verification**
 

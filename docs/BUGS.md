@@ -1,12 +1,12 @@
 # Known Bugs & Defect Log
 
-**Last Verified:** 2027-01-01  
-**Testing Scope:** Phase 0 environment audit, PostgreSQL security hardening, GitHub repository cleanup, Phase 3–7 verification, Realme GT Neo 3 production upload diagnostics, Phase 8 Stage 8B bug fixes + Playwright E2E suite, and Phase 8 Stage 8C live deployment + Lighthouse 13.9.1 / contrast / Agentic Browsing audits.
+**Last Verified:** 2027-01-02  
+**Testing Scope:** Phase 0 environment audit, PostgreSQL security hardening, GitHub repository cleanup, Phase 3–7 verification, Realme GT Neo 3 production upload diagnostics, Phase 8 Stage 8B bug fixes + Playwright E2E suite, Phase 8 Stage 8C live deployment + Lighthouse 13.9.1 / contrast / Agentic Browsing audits, and Phase 8 Stage 8D fixes + visual polish + local compiled Lighthouse verification.
 
 ## Table of Contents
 
 - [Current Status & Summary](#current-status--summary)
-- [Open Defects (Stage 8C — Scheduled for Stage 8D)](#open-defects-stage-8c--scheduled-for-stage-8d)
+- [Open / Pending Live Verification Defects (Fixed Locally in Stage 8D)](#open--pending-live-verification-defects-fixed-locally-in-stage-8d)
 - [Resolved Application & Environment Issues](#resolved-application--environment-issues)
 - [Environment Limitations (Non-Application)](#environment-limitations-non-application)
 
@@ -14,66 +14,67 @@
 
 ## Current Status & Summary
 
-**5 open Stage 8C defects (`BUG-006..BUG-010`) queued for Stage 8D.** No blocking production outages; ARTEMIS real-device mobile verification awaits screen unlock (`LIM-004`).
+**`BUG-006..BUG-010` are fixed and verified locally in Stage 8D (pending live Realme GT Neo 3 re-verification in Stage 8E).** ARTEMIS real-device mobile verification awaits screen unlock (`LIM-004`).
 
-| ID      | Area                         | Severity | Summary                                                               | Status                   |
-| ------- | ---------------------------- | -------- | --------------------------------------------------------------------- | ------------------------ |
-| BUG-006 | Web / Best Practices         | Medium   | Missing favicon causes HTTP `404` and Lighthouse BP `96`              | Open (Stage 8D)          |
-| BUG-007 | Web / SEO (`/cv`)            | Medium   | Missing `<meta name="description">` on `/cv` (SEO `54`)               | Open (Stage 8D)          |
-| BUG-008 | Web / Performance (`/cv`)    | Medium   | Desktop `CLS = 0.211` when streamed PDF replaces skeleton             | Open (Stage 8D)          |
-| BUG-009 | Web & Media / Performance    | Medium   | Unsized lazy images, short cache, 5.4 MB raw upload (high LCP)        | Open (Stage 8D)          |
-| BUG-010 | Web / A11y & UI Polish       | Low      | Border contrast, hardcoded CSS colors, sticky header scroll, CTA copy | Open (Stage 8D)          |
-| BUG-001 | Media Storage / Termux       | High     | `fs.link()` `EACCES` on Android 14 broke uploads                      | Resolved & Verified      |
-| BUG-002 | Projects / Media Cleanup     | High     | Project delete leaked disk files and skipped in-use guard             | Resolved & Verified      |
-| BUG-003 | Content / Profile Validation | Medium   | Profile/SEO endpoints skipped `media.kind` validation                 | Resolved & Verified      |
-| BUG-004 | Web / Resume `/cv`           | Medium   | Embedded PDF viewer lacked Download & Open fallback links             | Resolved & Verified      |
-| BUG-005 | Web & API / SEO Origin       | Medium   | Static `metadataBase` emitted loopback URLs under Quick Tunnel        | Resolved & Verified Live |
-| ENV-001 | Termux PostgreSQL            | High     | Legacy `pg_hba.conf` allowed passwordless `trust` auth                | Resolved & Verified      |
-| ENV-002 | Termux Deployment            | Medium   | Legacy phone deploy contained Windows `sharp-win32-x64` binary        | Resolved & Verified      |
-| ENV-003 | Termux `nginx -t`            | Low      | Empty 0-byte `nginx.pid` reported false `STALE_PID`                   | Resolved & Verified      |
+| ID      | Area                         | Severity | Summary                                                             | Status                             |
+| ------- | ---------------------------- | -------- | ------------------------------------------------------------------- | ---------------------------------- |
+| BUG-006 | Web / Best Practices         | Medium   | Missing favicon causes HTTP `404` and Lighthouse BP `96`            | Fixed Locally (Stage 8E verify)    |
+| BUG-007 | Web / SEO (`/cv`)            | Medium   | Missing `<meta name="description">` in `<head>` on `/cv` (SEO `54`) | Fixed Locally (Stage 8E verify)    |
+| BUG-008 | Web / Performance (`/cv`)    | Medium   | Main-frame Desktop `CLS = 0.090` (total `0.211`) from skeleton swap | Fixed Locally (main-frame `0.000`) |
+| BUG-009 | Web & Media / Performance    | Medium   | Unsized lazy images, short cache, missing LCP priority              | Fixed Locally (Stage 8E verify)    |
+| BUG-010 | Web / A11y & UI Polish       | Low      | Border contrast, hardcoded CSS colors, sticky header, CTA copy      | Fixed Locally (Stage 8E verify)    |
+| BUG-001 | Media Storage / Termux       | High     | `fs.link()` `EACCES` on Android 14 broke uploads                    | Resolved & Verified                |
+| BUG-002 | Projects / Media Cleanup     | High     | Project delete leaked disk files and skipped in-use guard           | Resolved & Verified                |
+| BUG-003 | Content / Profile Validation | Medium   | Profile/SEO endpoints skipped `media.kind` validation               | Resolved & Verified                |
+| BUG-004 | Web / Resume `/cv`           | Medium   | Embedded PDF viewer lacked Download & Open fallback links           | Resolved & Verified                |
+| BUG-005 | Web & API / SEO Origin       | Medium   | Static `metadataBase` emitted loopback URLs under Quick Tunnel      | Resolved & Verified Live           |
+| ENV-001 | Termux PostgreSQL            | High     | Legacy `pg_hba.conf` allowed passwordless `trust` auth              | Resolved & Verified                |
+| ENV-002 | Termux Deployment            | Medium   | Legacy phone deploy contained Windows `sharp-win32-x64` binary      | Resolved & Verified                |
+| ENV-003 | Termux `nginx -t`            | Low      | Empty 0-byte `nginx.pid` reported false `STALE_PID`                 | Resolved & Verified                |
 
 ---
 
-## Open Defects (Stage 8C — Scheduled for Stage 8D)
+## Open / Pending Live Verification Defects (Fixed Locally in Stage 8D)
 
 ### BUG-006 — Missing favicon (`icon.svg` / `favicon.ico`)
 
 - **Area:** Web / Best Practices
 - **Severity:** Medium
-- **Status:** Open (Scheduled for Stage 8D)
-- **Description:** Neither `icon.svg` nor `favicon.ico` exists in `apps/web/src/app` or `apps/web/public`, causing HTTP `404` on `/favicon.ico` and failing Lighthouse `errors-in-console` across all 10 Lighthouse 13.9.1 runs (capping Best Practices at `96` instead of `100`).
+- **Status:** Fixed Locally (Pending Live Phone Verification in Stage 8E)
+- **Description:** Neither `icon.svg` nor `favicon.ico` existed in `apps/web/src/app` or `apps/web/public`, causing HTTP `404` on `/favicon.ico` and failing Lighthouse `errors-in-console` across all 10 Stage 8C runs (capping Best Practices at `96`).
+- **Resolution (Stage 8D):** Added 2-color blueprint `apps/web/src/app/icon.svg` and matching 32×32 PNG-in-ICO `apps/web/src/app/favicon.ico`. Verified both return HTTP `200` locally and all 8 local compiled Lighthouse runs score **Best Practices `100`** with `errors-in-console = 1` (`0` errors).
 
-### BUG-007 — Missing meta description on `/cv`
+### BUG-007 — Missing meta description in `<head>` on `/cv`
 
 - **Area:** Web / SEO (`/cv`)
 - **Severity:** Medium
-- **Status:** Open (Scheduled for Stage 8D)
-- **Description:** `/cv` fails Lighthouse `meta-description` (`score=0`, dropping SEO to `54` vs `66–69` on other routes) because `generateMetadata()` does not emit a `<meta name="description">` on `/cv`.
+- **Status:** Fixed Locally (Pending Live Phone Verification in Stage 8E)
+- **Description:** Next.js 16 streaming metadata combined with `cv/loading.tsx` flushed `<head>` before `generateMetadata()` resolved, leaving `<meta name="description">` out of `<head>` (Lighthouse SEO `54` on `/cv`, and affecting initial `<head>` on `/about` too).
+- **Resolution (Stage 8D):** Enabled `htmlLimitedBots: /.*/` in `apps/web/next.config.ts` so full `<head>` metadata renders blocking inside `<head>` for browsers, Lighthouse, and crawlers, enriched `/cv` `generateMetadata()` description, and added metadata assertions in `cv.test.tsx`. Verified locally: `cvHeadHasMetaDesc=true` and **SEO `100`** on all 8 local compiled Lighthouse runs.
 
 ### BUG-008 — Desktop Cumulative Layout Shift on `/cv`
 
 - **Area:** Web / Performance (`/cv`)
 - **Severity:** Medium
-- **Status:** Open (Scheduled for Stage 8D)
-- **Description:** `/cv` triggers `CLS = 0.211` on Desktop (`cls-culprits-insight` — footer shifted when the streamed PDF viewer replaces the shorter loading skeleton; Mobile `CLS = 0.039`).
+- **Status:** Fixed Locally (Pending Live Phone Verification in Stage 8E)
+- **Description:** `/cv` triggered Desktop `CLS = 0.211` in Stage 8C (`0.090` main-frame shift from the mismatched `cv/loading.tsx` skeleton header + `0.121` internal shift inside Chromium's embedded PDF viewer `<iframe>`).
+- **Resolution (Stage 8D):** Removed mismatched `apps/web/src/app/(public)/cv/loading.tsx` (matching `/projects` and `/projects/[slug]`) and added explicit `min-height` on `.cv-viewer` in `globals.css`. Local Lighthouse confirmed **`cumulativeLayoutShiftMainFrame = 0.000`** (`0` app layout shift, Desktop Performance improved `89 -> 96`, Mobile `93 -> 100` with `CLS = 0.041`). The remaining `0.121` Desktop total CLS originates strictly inside Chromium's own PDF viewer `<iframe>` plugin (`body` attribution, `mainFrame CLS = 0`).
 
-### BUG-009 — Unsized, lazy-loaded, uncached, unresized project images
+### BUG-009 — Unsized, lazy-loaded, short-cached project images
 
 - **Area:** Web & Media / Performance (`/projects`, `/projects/[slug]`)
 - **Severity:** Medium
-- **Status:** Open (Scheduled for Stage 8D)
-- **Description:** Project images lack explicit `width`/`height` attributes (`unsized-images`), the primary project image uses `loading="lazy"` without `fetchPriority="high"` (`lcp-discovery-insight`), media `Cache-Control` is `max-age=3600` instead of long-lived immutable caching for UUID assets (`cache-insight`), and unresized 5.4 MB (`4000×3000`) uploads cause high LCP (`4.7s–4.8s` Desktop, `28.1s` Mobile; `image-delivery-insight` est. savings `5,134–5,244 KiB`).
+- **Status:** Fixed Locally (Pending Live Phone Verification in Stage 8E)
+- **Description:** Project images lacked explicit `width`/`height` attributes (`unsized-images`), primary above-the-fold images used `loading="lazy"` without `fetchPriority="high"` (`lcp-discovery-insight`), media `Cache-Control` was `max-age=3600` (`cache-insight`), and raw 5.4 MB (`4000×3000`) uploads inflated live Quick Tunnel LCP.
+- **Resolution (Stage 8D):** Added `width={1280} height={720}` and eager/`fetchPriority="high"` priority for index `0` images across `/`, `/projects`, and `/projects/[slug]` (keeping `loading="lazy"` + `decoding="async"` below the fold). Updated public `Cache-Control` in `apps/api/src/modules/media/media.controller.ts` to `public, max-age=2592000, immutable` (keeping `private, no-store` strictly for non-public/draft/owner-only media) and updated `media.integration.test.ts`. Verified `unsized-images = 1` and **Performance `100`** locally on `/`, `/projects`, and `/contact`. _(Note: image-file resizing/compression remains an operator upload consideration or post-MVP Backlog item since `sharp` is excluded on Android ARM64.)_
 
 ### BUG-010 — Accessibility & UI polish items from Stage 8C audit
 
 - **Area:** Web / Accessibility & UI Polish (`tokens.css`, `globals.css`, `/contact`, `/about`, `/projects/[slug]`)
 - **Severity:** Low
-- **Status:** Open (Scheduled for Stage 8D)
-- **Description:**
-  1. `check_contrast.py` confirms all 22 body-text token pairs pass WCAG AA (`>= 4.5:1`), but `--color-border-strong` (`#94a3b8`) scores `2.56:1` on `#ffffff` and `2.45:1` on `#f8fafc` (below the WCAG 1.4.11 `3.0:1` non-text UI boundary target), and `globals.css` contains 6 hardcoded color values outside `tokens.css`.
-  2. `/contact` focused invalid inputs and error banner lack `scroll-margin-top` for the 64px sticky header.
-  3. `/about` CTA reads `"Download resume"` while Home and Contact read `"View resume"`.
-  4. `<video>` on `/projects/[slug]` renders an unlabeled dark box without poster or caption styling.
+- **Status:** Fixed Locally (Pending Live Phone Verification in Stage 8E)
+- **Description:** `--color-border-strong` (`#94a3b8`) scored below WCAG 1.4.11 `3.0:1`, `globals.css` had 6 hardcoded color literals outside `tokens.css`, focused `/contact` inputs lacked sticky-header `scroll-margin-top`, `/about` CTA read `"Download resume"` instead of `"View resume"`, and `<video>` rendered without a caption/meta bar when `caption` was empty.
+- **Resolution (Stage 8D):** Darkened `--color-border-strong` to `#64748b` (`4.76:1` on `#ffffff`, `4.55:1` on `#f8fafc`, `4.30:1` on `#eff4f9`), extracted all hardcoded literals into semantic tokens (`0` hardcoded colors left in `globals.css`), added `scroll-margin-top: var(--scroll-offset)` (`5.5rem`), unified `/about` CTA to `"View resume"` (`/cv`) and updated `pages.test.tsx`, added a Blueprint caption + tabular file-size bar on all `<video>` cards, and applied subtle Blueprint Light hero drafting grid / metadata card / hover / empty-state polish. `check_contrast.py` confirmed **27/27 body-text pairs PASS AA (`>= 4.5:1`)** and **3/3 border pairs PASS (`>= 3.0:1`)**.
 
 ---
 

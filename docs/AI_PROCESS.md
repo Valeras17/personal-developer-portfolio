@@ -184,6 +184,14 @@ This log records concrete per-task Skill searches, applications, and justified n
 - **Outcome & application:** **Selected & applied:** `web-quality-audit` (evidence-led Lighthouse 13.9.1 Desktop+Mobile baselines across 5 live routes separating runtime failures from code hypotheses), `web-design-studio/scripts/check_contrast.py` (read-only contrast verification across 22 token pairs + 16 resolved CSS pairs + UI boundaries), and `agent-browser` accessibility-tree philosophy (applied via Playwright Chromium `ariaSnapshot` exploratory script across 7 routes). **Not selected:** Marketplace plugins (external SaaS or uninstalled). **Read-only inspection only:** zero third-party packages installed.
 - **Limitations:** Built-in `browser` subagent blocked by `LIM-002` (missing `DevToolsActivePort`); ARTEMIS blocked by `LIM-004` (Realme GT Neo 3 screen locked).
 
+#### 2027-01-02 — Stage 8D (`BUG-006..BUG-010` Fixes & Targeted Visual Polish)
+
+- **Technical domain:** Next.js 16 App Router favicon/metadata streaming, WCAG 1.4.11 non-text contrast, Core Web Vitals (`LCP`, `CLS`), Blueprint Light UI polish.
+- **Sources searched:** Global `~/.gemini/config/skills/web-design-studio/` (`references/{handoff,quality-checklist,anti-patterns}.md`, `scripts/check_contrast.py`), Context7 (`/vercel/next.js`).
+- **Candidates inspected:** `web-design-studio/references/handoff.md`, `quality-checklist.md`, `anti-patterns.md`, `scripts/check_contrast.py`.
+- **Outcome & application:** **Applied `web-design-studio` checklists & script** strictly anchored to `docs/PROJECT_SPEC.md` §5 pure CSS tokens (no Tailwind / no `create-next-app`): 2-color inline SVG favicon (`icon.svg` + `favicon.ico`), hero drafting grid & metadata bar, refined empty-state wash & project-card hover lift, `27/27` text pairs + `3/3` border pairs passing `check_contrast.py`, and `0` hardcoded colors in `globals.css`.
+- **Limitations:** Remaining Desktop `/cv` total CLS (`0.121`) originates strictly inside Chromium's built-in PDF viewer `<iframe>` plugin (`cumulativeLayoutShiftMainFrame = 0.000`).
+
 ---
 
 ## 4. Context7 Documentation Verification Log
@@ -286,6 +294,9 @@ This log records concrete per-task Skill searches, applications, and justified n
 - **2027-01-01 — `/drizzle-team/drizzle-orm-docs`** (Stage 8C)
   - **Query focus:** Raw SQL `db.execute(sql\`SELECT 1\`)`probe on`node-postgres` (`^0.45.4`).
   - **Decision:** Implemented real lightweight PostgreSQL readiness ping with timeout and safe `degraded`/`unavailable` fallback in `GET /api/health` (`apps/api/src/modules/health/health.routes.ts`), verified live on Docker PG 18 and Realme GT Neo 3.
+- **2027-01-02 — `/vercel/next.js`** (Stage 8D — `BUG-006`, `BUG-007`)
+  - **Query focus:** App Router `icon.svg` / `favicon.ico` metadata file conventions and `htmlLimitedBots` disabling streaming metadata so `<meta name="description">` emits inside `<head>`.
+  - **Decision:** Added `apps/web/src/app/icon.svg` + `favicon.ico` and set `htmlLimitedBots: /.*/` in `apps/web/next.config.ts`. Verified `cvHeadHasMetaDesc=true`, `BP=100`, and `SEO=100` across all 8 local compiled Lighthouse runs.
 
 ---
 
