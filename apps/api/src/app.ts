@@ -125,11 +125,15 @@ export function createApp(config: ApiConfig, deps: AppDependencies = {}): Expres
     const requireOwnerAuth = createRequireOwnerAuth(sessionService, config.SESSION_COOKIE_NAME);
     const requireCsrf = createRequireCsrf(csrfService, config.allowedOrigins);
 
-    const contentService =
-      deps.contentService ?? new ContentService(deps.db, { publicSiteUrl: config.PUBLIC_SITE_URL });
-    const projectsService = deps.projectsService ?? new ProjectsService(deps.db);
     const mediaStorage =
       deps.mediaStorage ?? new LocalMediaStorageService(config.MEDIA_STORAGE_DIR);
+    const contentService =
+      deps.contentService ??
+      new ContentService(deps.db, {
+        publicSiteUrl: config.PUBLIC_SITE_URL,
+        publicSiteUrlFile: config.PUBLIC_SITE_URL_FILE,
+      });
+    const projectsService = deps.projectsService ?? new ProjectsService(deps.db, mediaStorage);
     const mediaService =
       deps.mediaService ??
       new MediaService(deps.db, mediaStorage, {

@@ -263,6 +263,7 @@ start_api() {
         load_env
         unset CLOUDFLARE_TUNNEL_TOKEN TUNNEL_TOKEN
         export NODE_ENV=production API_HOST=127.0.0.1 API_PORT=4000 HOST=127.0.0.1 PORT=4000
+        export PUBLIC_SITE_URL_FILE="$TUNNEL_URL_FILE"
         cd "$API_DIR" || exit 1
         nohup node dist/server.js </dev/null >"$API_LOG" 2>&1 &
         echo $! >"$API_PID_FILE"
@@ -312,6 +313,7 @@ start_web() {
         unset_sensitive_env
         export NODE_ENV=production PORT=3000 HOSTNAME=127.0.0.1
         export INTERNAL_API_URL="${internal_api_url:-http://127.0.0.1:4000}"
+        export PUBLIC_SITE_URL_FILE="$TUNNEL_URL_FILE"
         if [[ -n "$public_site_url" ]]; then
             export PUBLIC_SITE_URL="$public_site_url"
         fi

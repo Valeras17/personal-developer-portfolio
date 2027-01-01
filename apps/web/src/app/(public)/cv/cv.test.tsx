@@ -48,7 +48,7 @@ describe("Resume / CV Page (/cv)", () => {
     vi.clearAllMocks();
   });
 
-  it("embeds the active CV PDF directly via /media/:id without separate download or open links", async () => {
+  it("embeds the active CV PDF directly via /media/:id with Download PDF and Open in new tab controls (BUG-004)", async () => {
     mocks.getCachedPublicProfile.mockResolvedValue({ ok: true, data: PROFILE_WITH_CV });
     mocks.getCachedPublicCvFileInfo.mockResolvedValue({
       ok: true,
@@ -74,10 +74,17 @@ describe("Resume / CV Page (/cv)", () => {
     expect(frame.tagName).toBe("IFRAME");
     expect(frame).toHaveAttribute("src", "/media/11111111-1111-4111-8111-111111111111#view=FitH");
 
-    expect(screen.queryByRole("link", { name: /download resume/i })).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: /open (resume|in browser)/i }),
-    ).not.toBeInTheDocument();
+    const downloadLink = screen.getByRole("link", { name: "Download PDF" });
+    expect(downloadLink).toHaveAttribute(
+      "href",
+      "/media/11111111-1111-4111-8111-111111111111?download=1",
+    );
+    expect(downloadLink).toHaveAttribute("download", "Elena_Vance_Resume.pdf");
+
+    const openLink = screen.getByRole("link", { name: "Open in new tab" });
+    expect(openLink).toHaveAttribute("href", "/media/11111111-1111-4111-8111-111111111111");
+    expect(openLink).toHaveAttribute("target", "_blank");
+    expect(openLink).toHaveAttribute("rel", "noopener noreferrer");
 
     expect(container.textContent).not.toContain("storageKey");
     expect(container.textContent).not.toContain(".local-data");
@@ -102,6 +109,8 @@ describe("Resume / CV Page (/cv)", () => {
     const { container, unmount } = render(await CvPage());
     expect(screen.getByText("No resume is currently available")).toBeInTheDocument();
     expect(container.querySelector("iframe")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Download PDF" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open in new tab" })).not.toBeInTheDocument();
     unmount();
 
     // Active ID present in profile, but HEAD returns 404 -> still safe empty state
@@ -111,6 +120,8 @@ describe("Resume / CV Page (/cv)", () => {
     const { container: missingContainer } = render(await CvPage());
     expect(screen.getByText("No resume is currently available")).toBeInTheDocument();
     expect(missingContainer.querySelector("iframe")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Download PDF" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open in new tab" })).not.toBeInTheDocument();
   });
 
   it("distinguishes API unavailability from an absent CV", async () => {

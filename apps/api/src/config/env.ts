@@ -41,6 +41,7 @@ const envSchema = z
     MAX_DOCUMENT_SIZE_MB: z.coerce.number().int().min(1).max(50).default(20),
     MAX_VIDEO_SIZE_MB: z.coerce.number().int().min(1).max(200).default(50),
     PUBLIC_SITE_URL: z.string().url().default("http://127.0.0.1:3000"),
+    PUBLIC_SITE_URL_FILE: z.string().trim().optional().default(""),
     ALLOWED_ORIGINS: z.string().optional().default(""),
     RATE_LIMIT_LOGIN_WINDOW_MS: z.coerce.number().int().min(1000).default(900_000),
     RATE_LIMIT_LOGIN_MAX: z.coerce.number().int().min(1).default(10),

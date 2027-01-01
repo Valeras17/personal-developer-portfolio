@@ -91,6 +91,24 @@ export default async function CvPage() {
             </p>
           </div>
 
+          <div className="action-row">
+            <a
+              href={`/media/${activeCvId}?download=1`}
+              download={fileInfo?.filename || undefined}
+              className="btn-primary"
+            >
+              Download PDF
+            </a>
+            <a
+              href={`/media/${activeCvId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-secondary"
+            >
+              Open in new tab
+            </a>
+          </div>
+
           <div className="cv-viewer">
             <iframe
               src={`/media/${activeCvId}#view=FitH`}

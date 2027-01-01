@@ -1,4 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as PublicApiModule from "@/lib/public-api";
 import type {
   ApiFetchResult,
@@ -23,12 +26,34 @@ vi.mock("@/lib/public-api", async (importOriginal) => {
   };
 });
 
+vi.mock("next/font/google", () => ({
+  Space_Grotesk: () => ({ variable: "--font-display" }),
+  IBM_Plex_Sans: () => ({ variable: "--font-body" }),
+}));
+
+import { generateMetadata as generateRootMetadata } from "./layout";
 import robots from "./robots";
 import sitemap from "./sitemap";
 
 describe("Next.js Metadata Routes (/sitemap.xml and /robots.txt)", () => {
+  const originalPublicSiteUrl = process.env.PUBLIC_SITE_URL;
+  const originalPublicSiteUrlFile = process.env.PUBLIC_SITE_URL_FILE;
+
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    if (originalPublicSiteUrl === undefined) {
+      delete process.env.PUBLIC_SITE_URL;
+    } else {
+      process.env.PUBLIC_SITE_URL = originalPublicSiteUrl;
+    }
+    if (originalPublicSiteUrlFile === undefined) {
+      delete process.env.PUBLIC_SITE_URL_FILE;
+    } else {
+      process.env.PUBLIC_SITE_URL_FILE = originalPublicSiteUrlFile;
+    }
   });
 
   it("generates robots.txt allowing public pages & media while disallowing /admin and /api", () => {
@@ -183,5 +208,41 @@ describe("Next.js Metadata Routes (/sitemap.xml and /robots.txt)", () => {
 
     const noCvEntries = await sitemap();
     expect(noCvEntries.map((e) => e.url)).not.toContain("http://127.0.0.1:3000/cv");
+  });
+
+  it("evaluates root metadataBase, robots, and sitemap dynamically from runtime PUBLIC_SITE_URL and tunnel URL file (BUG-005)", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "portfolio-seo-runtime-"));
+    const urlFile = path.join(tmpDir, "tunnel_url.txt");
+    try {
+      mocks.getPublicProfile.mockResolvedValue({ ok: false, reason: "unavailable" });
+      mocks.getPublicProjects.mockResolvedValue({ ok: false, reason: "unavailable" });
+
+      process.env.PUBLIC_SITE_URL = "http://127.0.0.1:8081";
+      process.env.PUBLIC_SITE_URL_FILE = urlFile;
+      fs.writeFileSync(urlFile, "https://quick-one.trycloudflare.com\n", "utf8");
+
+      expect(generateRootMetadata().metadataBase?.toString()).toBe(
+        "https://quick-one.trycloudflare.com/",
+      );
+      expect(generateRootMetadata().openGraph).toMatchObject({
+        url: "https://quick-one.trycloudflare.com/",
+      });
+      expect(robots().sitemap).toBe("https://quick-one.trycloudflare.com/sitemap.xml");
+      expect((await sitemap()).map((e) => e.url)[0]).toBe("https://quick-one.trycloudflare.com/");
+
+      // Rotated Quick Tunnel URL takes effect on the next call without reloading modules
+      fs.writeFileSync(urlFile, "https://quick-two.trycloudflare.com\n", "utf8");
+      expect(generateRootMetadata().metadataBase?.toString()).toBe(
+        "https://quick-two.trycloudflare.com/",
+      );
+      expect(robots().sitemap).toBe("https://quick-two.trycloudflare.com/sitemap.xml");
+
+      // Custom domain in PUBLIC_SITE_URL overrides Quick Tunnel file
+      process.env.PUBLIC_SITE_URL = "https://custom.example.dev";
+      expect(generateRootMetadata().metadataBase?.toString()).toBe("https://custom.example.dev/");
+      expect(robots().sitemap).toBe("https://custom.example.dev/sitemap.xml");
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

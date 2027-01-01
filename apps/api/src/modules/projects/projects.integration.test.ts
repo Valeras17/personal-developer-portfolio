@@ -1,4 +1,7 @@
 import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { generate } from "otplib";
 import request from "supertest";
@@ -14,6 +17,7 @@ import {
   projects,
   runMigrations,
   sessions,
+  siteProfile,
 } from "../../db/index.js";
 import {
   bootstrapOwner,
@@ -23,6 +27,8 @@ import {
   SessionService,
   TotpService,
 } from "../auth/index.js";
+import { LocalMediaStorageService } from "../media/index.js";
+import { makeMp4Fixture, makePngFixture } from "../media/media.fixtures.js";
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
 const describeDb = testDatabaseUrl ? describe : describe.skip;
@@ -77,6 +83,7 @@ describeDb("Projects API: Public Discovery & Owner CRUD (Supertest + PostgreSQL 
   });
 
   beforeEach(async () => {
+    await handle.db.delete(siteProfile);
     await handle.db.delete(mediaAssets);
     await handle.db.delete(projects);
     await handle.db.delete(sessions);
@@ -400,5 +407,142 @@ describeDb("Projects API: Public Discovery & Owner CRUD (Supertest + PostgreSQL 
       .from(mediaAssets)
       .where(eq(mediaAssets.id, cv1!.id));
     expect(cvStillExists).toHaveLength(1);
+  });
+
+  it("blocks deleting a project with an active OG image (409 MEDIA_IN_USE) and deletes physical media files on project deletion (BUG-002)", async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "portfolio-proj-delete-"));
+    try {
+      const storage = new LocalMediaStorageService(tempDir);
+      await storage.ensureDirectories();
+
+      const app = createApp(config, {
+        db: handle.db,
+        passwordService,
+        totpService,
+        recoveryCodesService,
+        sessionService,
+        mediaStorage: storage,
+      });
+      const auth = await loginOwner(app);
+
+      // Create project and attach real PNG + MP4 files in temp storage
+      const created = await request(app)
+        .post("/api/admin/projects")
+        .set("Cookie", auth.cookie)
+        .set("X-CSRF-Token", auth.csrfToken)
+        .send({
+          slug: "cleanup-project",
+          title: "Cleanup Project",
+          summary: "Project used to verify physical media cleanup on delete.",
+          status: "published",
+        });
+      expect(created.status).toBe(201);
+      const projectId = created.body.project.id as string;
+
+      const pngUpload = await request(app)
+        .post("/api/admin/media/upload")
+        .set("Cookie", auth.cookie)
+        .set("X-CSRF-Token", auth.csrfToken)
+        .field("projectId", projectId)
+        .field("altText", "Project screenshot")
+        .attach("file", makePngFixture(64), {
+          filename: "shot.png",
+          contentType: "image/png",
+        });
+      expect(pngUpload.status).toBe(201);
+      const pngId = pngUpload.body.media.id as string;
+
+      const mp4Upload = await request(app)
+        .post("/api/admin/media/upload")
+        .set("Cookie", auth.cookie)
+        .set("X-CSRF-Token", auth.csrfToken)
+        .field("projectId", projectId)
+        .attach("file", makeMp4Fixture(512), {
+          filename: "clip.mp4",
+          contentType: "video/mp4",
+        });
+      expect(mp4Upload.status).toBe(201);
+      const mp4Id = mp4Upload.body.media.id as string;
+
+      // Upload an unrelated unassigned PNG that must survive project deletion
+      const unrelatedUpload = await request(app)
+        .post("/api/admin/media/upload")
+        .set("Cookie", auth.cookie)
+        .set("X-CSRF-Token", auth.csrfToken)
+        .attach("file", makePngFixture(32), {
+          filename: "keep.png",
+          contentType: "image/png",
+        });
+      expect(unrelatedUpload.status).toBe(201);
+      const unrelatedId = unrelatedUpload.body.media.id as string;
+
+      const dbRows = await handle.db
+        .select({ id: mediaAssets.id, storageKey: mediaAssets.storageKey })
+        .from(mediaAssets);
+      const keyById = new Map(dbRows.map((row) => [row.id, row.storageKey]));
+      const pngPath = path.join(tempDir, keyById.get(pngId)!);
+      const mp4Path = path.join(tempDir, keyById.get(mp4Id)!);
+      const unrelatedPath = path.join(tempDir, keyById.get(unrelatedId)!);
+
+      // Confirm files exist on disk before deletion
+      await expect(fs.access(pngPath)).resolves.toBeUndefined();
+      await expect(fs.access(mp4Path)).resolves.toBeUndefined();
+      await expect(fs.access(unrelatedPath)).resolves.toBeUndefined();
+
+      // Assign project's PNG as site_profile.og_image_media_id
+      const profileRes = await request(app)
+        .put("/api/admin/profile")
+        .set("Cookie", auth.cookie)
+        .set("X-CSRF-Token", auth.csrfToken)
+        .send({
+          fullName: "Cleanup Owner",
+          headline: "Engineer",
+          shortSummary: "Verifying MEDIA_IN_USE guard.",
+          contactEmail: "owner@example.com",
+          ogImageMediaId: pngId,
+        });
+      expect(profileRes.status).toBe(200);
+
+      // Deletion MUST be blocked with 409 MEDIA_IN_USE and keep DB rows + physical files intact
+      const blockedDelete = await request(app)
+        .delete(`/api/admin/projects/${projectId}`)
+        .set("Cookie", auth.cookie)
+        .set("X-CSRF-Token", auth.csrfToken);
+      expect(blockedDelete.status).toBe(409);
+      expect(blockedDelete.body.error.code).toBe("MEDIA_IN_USE");
+      await expect(fs.access(pngPath)).resolves.toBeUndefined();
+      await expect(fs.access(mp4Path)).resolves.toBeUndefined();
+      expect(
+        await handle.db.select().from(projects).where(eq(projects.id, projectId)),
+      ).toHaveLength(1);
+
+      // Clear OG image reference -> project deletion now succeeds and removes physical files
+      const clearOg = await request(app)
+        .patch("/api/admin/seo")
+        .set("Cookie", auth.cookie)
+        .set("X-CSRF-Token", auth.csrfToken)
+        .send({ ogImageMediaId: null });
+      expect(clearOg.status).toBe(200);
+
+      const delRes = await request(app)
+        .delete(`/api/admin/projects/${projectId}`)
+        .set("Cookie", auth.cookie)
+        .set("X-CSRF-Token", auth.csrfToken);
+      expect(delRes.status).toBe(200);
+
+      expect(
+        await handle.db.select().from(mediaAssets).where(eq(mediaAssets.projectId, projectId)),
+      ).toHaveLength(0);
+      await expect(fs.access(pngPath)).rejects.toMatchObject({ code: "ENOENT" });
+      await expect(fs.access(mp4Path)).rejects.toMatchObject({ code: "ENOENT" });
+
+      // Unrelated media file and DB row remain completely untouched
+      await expect(fs.access(unrelatedPath)).resolves.toBeUndefined();
+      expect(
+        await handle.db.select().from(mediaAssets).where(eq(mediaAssets.id, unrelatedId)),
+      ).toHaveLength(1);
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
   });
 });

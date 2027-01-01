@@ -1,7 +1,9 @@
+import fs from "node:fs";
 import { asc, eq, inArray } from "drizzle-orm";
 import type {
   AdminProfileDto,
   CreateSkillInput,
+  MediaKind,
   PatchProfileInput,
   PublicAboutDto,
   PublicProfileDto,
@@ -35,27 +37,84 @@ function sanitizeSocialLinks(links: SocialLinksInput | null | undefined): Social
   return clean;
 }
 
+function parseHttpOrigin(raw: string | undefined): URL | null {
+  if (!raw || !raw.trim()) {
+    return null;
+  }
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  return (
+    hostname === "127.0.0.1" ||
+    hostname === "localhost" ||
+    hostname === "::1" ||
+    hostname === "[::1]"
+  );
+}
+
 export interface ContentServiceOptions {
   publicSiteUrl: string;
+  publicSiteUrlFile?: string;
 }
 
 export class ContentService {
   private readonly db: AppDatabase;
-  private readonly canonicalBaseUrl: string;
+  private readonly publicSiteUrl: string;
+  private readonly publicSiteUrlFile?: string;
 
   constructor(db: AppDatabase, options: ContentServiceOptions) {
     this.db = db;
-    this.canonicalBaseUrl = new URL(options.publicSiteUrl).origin;
+    this.publicSiteUrl = new URL(options.publicSiteUrl).origin;
+    this.publicSiteUrlFile = options.publicSiteUrlFile?.trim() || undefined;
   }
 
-  private async ensureMediaIdsExist(mediaIds: (string | null | undefined)[]): Promise<void> {
-    const ids = Array.from(new Set(mediaIds.filter((id): id is string => typeof id === "string")));
+  private resolveCanonicalBaseUrl(): string {
+    const configured = parseHttpOrigin(this.publicSiteUrl);
+    if (configured && !isLoopbackHostname(configured.hostname)) {
+      return configured.origin;
+    }
+
+    if (this.publicSiteUrlFile) {
+      try {
+        const firstLine = fs.readFileSync(this.publicSiteUrlFile, "utf8").split(/\r?\n/, 1)[0];
+        const runtimeOrigin = parseHttpOrigin(firstLine);
+        if (runtimeOrigin) {
+          return runtimeOrigin.origin;
+        }
+      } catch {
+        // Ignore unreadable or missing tunnel URL file and fall back safely.
+      }
+    }
+
+    return configured?.origin ?? this.publicSiteUrl;
+  }
+
+  private async validateProfileMediaReferences(refs: {
+    ogImageMediaId?: string | null;
+    activeCvMediaId?: string | null;
+  }): Promise<void> {
+    const ids = Array.from(
+      new Set(
+        [refs.ogImageMediaId, refs.activeCvMediaId].filter(
+          (id): id is string => typeof id === "string",
+        ),
+      ),
+    );
     if (ids.length === 0) {
       return;
     }
 
     const found = await this.db
-      .select({ id: mediaAssets.id })
+      .select({ id: mediaAssets.id, kind: mediaAssets.kind })
       .from(mediaAssets)
       .where(inArray(mediaAssets.id, ids));
 
@@ -65,6 +124,20 @@ export class ContentService {
         "INVALID_MEDIA_REFERENCE",
         "One or more referenced media assets do not exist.",
       );
+    }
+
+    const kindMap = new Map<string, MediaKind>(found.map((row) => [row.id, row.kind]));
+
+    if (typeof refs.ogImageMediaId === "string" && kindMap.get(refs.ogImageMediaId) !== "image") {
+      throw new AppError(
+        400,
+        "INVALID_MEDIA_KIND",
+        "Open Graph image must reference an image media asset.",
+      );
+    }
+
+    if (typeof refs.activeCvMediaId === "string" && kindMap.get(refs.activeCvMediaId) !== "cv") {
+      throw new AppError(400, "INVALID_MEDIA_KIND", "Active CV must reference a CV media asset.");
     }
   }
 
@@ -78,9 +151,10 @@ export class ContentService {
   }
 
   private toPublicSeo(row: typeof siteProfile.$inferSelect | null): PublicSeoDto {
+    const canonicalBaseUrl = this.resolveCanonicalBaseUrl();
     if (!row) {
       return {
-        canonicalBaseUrl: this.canonicalBaseUrl,
+        canonicalBaseUrl,
         title: DEFAULT_SEO_TITLE,
         description: DEFAULT_SEO_DESCRIPTION,
         siteName: DEFAULT_SEO_TITLE,
@@ -91,7 +165,7 @@ export class ContentService {
 
     const fallbackTitle = row.fullName ? `${row.fullName} — ${row.headline}` : DEFAULT_SEO_TITLE;
     return {
-      canonicalBaseUrl: this.canonicalBaseUrl,
+      canonicalBaseUrl,
       title: row.seoTitle || fallbackTitle,
       description: row.seoDescription || row.shortSummary || DEFAULT_SEO_DESCRIPTION,
       siteName: row.fullName || DEFAULT_SEO_TITLE,
@@ -203,7 +277,10 @@ export class ContentService {
   }
 
   public async upsertProfile(input: UpsertProfileInput): Promise<AdminProfileDto> {
-    await this.ensureMediaIdsExist([input.ogImageMediaId, input.activeCvMediaId]);
+    await this.validateProfileMediaReferences({
+      ogImageMediaId: input.ogImageMediaId,
+      activeCvMediaId: input.activeCvMediaId,
+    });
 
     const existing = await this.fetchSingletonProfileRow();
     const now = new Date();
@@ -275,7 +352,10 @@ export class ContentService {
       );
     }
 
-    await this.ensureMediaIdsExist([input.ogImageMediaId, input.activeCvMediaId]);
+    await this.validateProfileMediaReferences({
+      ogImageMediaId: input.ogImageMediaId,
+      activeCvMediaId: input.activeCvMediaId,
+    });
 
     const updateSet: Partial<typeof siteProfile.$inferInsert> = {
       updatedAt: new Date(),
@@ -323,7 +403,7 @@ export class ContentService {
     return {
       initialized: row !== null,
       seo: {
-        canonicalBaseUrl: this.canonicalBaseUrl,
+        canonicalBaseUrl: this.resolveCanonicalBaseUrl(),
         seoTitle: row?.seoTitle ?? "",
         seoDescription: row?.seoDescription ?? "",
         ogImageMediaId: row?.ogImageMediaId ?? null,
@@ -348,7 +428,7 @@ export class ContentService {
       );
     }
 
-    await this.ensureMediaIdsExist([input.ogImageMediaId]);
+    await this.validateProfileMediaReferences({ ogImageMediaId: input.ogImageMediaId });
 
     const updateSet: Partial<typeof siteProfile.$inferInsert> = {
       updatedAt: new Date(),
@@ -371,7 +451,7 @@ export class ContentService {
     }
 
     return {
-      canonicalBaseUrl: this.canonicalBaseUrl,
+      canonicalBaseUrl: this.resolveCanonicalBaseUrl(),
       seoTitle: updated.seoTitle,
       seoDescription: updated.seoDescription,
       ogImageMediaId: updated.ogImageMediaId ?? null,

@@ -12,14 +12,20 @@ import type {
 } from "@portfolio/shared";
 import type { AppDatabase } from "../../db/client.js";
 import { isPgUniqueViolation } from "../../db/pg-errors.js";
-import { mediaAssets, projects } from "../../db/schema.js";
+import { mediaAssets, projects, siteProfile } from "../../db/schema.js";
 import { AppError } from "../../middleware/error-handler.js";
+
+export interface ProjectMediaFileCleaner {
+  deleteFile(storageKey: string): Promise<void>;
+}
 
 export class ProjectsService {
   private readonly db: AppDatabase;
+  private readonly mediaStorage?: ProjectMediaFileCleaner;
 
-  constructor(db: AppDatabase) {
+  constructor(db: AppDatabase, mediaStorage?: ProjectMediaFileCleaner) {
     this.db = db;
+    this.mediaStorage = mediaStorage;
   }
 
   /**
@@ -380,15 +386,76 @@ export class ProjectsService {
   }
 
   public async deleteProject(id: string): Promise<{ id: string }> {
-    const [deleted] = await this.db
-      .delete(projects)
-      .where(eq(projects.id, id))
-      .returning({ id: projects.id });
+    const result = await this.db.transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: projects.id })
+        .from(projects)
+        .where(eq(projects.id, id))
+        .limit(1);
 
-    if (!deleted) {
-      throw new AppError(404, "NOT_FOUND", "Project not found.");
+      if (existing.length === 0) {
+        throw new AppError(404, "NOT_FOUND", "Project not found.");
+      }
+
+      const attachedMedia = await tx
+        .select({ id: mediaAssets.id, storageKey: mediaAssets.storageKey })
+        .from(mediaAssets)
+        .where(eq(mediaAssets.projectId, id));
+
+      if (attachedMedia.length > 0) {
+        const [profile] = await tx
+          .select({
+            activeCvMediaId: siteProfile.activeCvMediaId,
+            ogImageMediaId: siteProfile.ogImageMediaId,
+          })
+          .from(siteProfile)
+          .where(eq(siteProfile.singletonKey, "default"))
+          .limit(1);
+
+        if (
+          profile &&
+          attachedMedia.some(
+            (asset) => asset.id === profile.ogImageMediaId || asset.id === profile.activeCvMediaId,
+          )
+        ) {
+          throw new AppError(
+            409,
+            "MEDIA_IN_USE",
+            "Cannot delete a project while one of its media assets is assigned as the active CV or Open Graph image.",
+          );
+        }
+      }
+
+      const [deleted] = await tx
+        .delete(projects)
+        .where(eq(projects.id, id))
+        .returning({ id: projects.id });
+
+      if (!deleted) {
+        throw new AppError(404, "NOT_FOUND", "Project not found.");
+      }
+
+      return {
+        id: deleted.id,
+        storageKeys: attachedMedia.map((asset) => asset.storageKey),
+      };
+    });
+
+    if (this.mediaStorage) {
+      for (const storageKey of result.storageKeys) {
+        try {
+          await this.mediaStorage.deleteFile(storageKey);
+        } catch (error) {
+          if (process.env.NODE_ENV !== "test") {
+            console.warn(
+              `[projects] failed to delete media file for storage key ${storageKey}:`,
+              error,
+            );
+          }
+        }
+      }
     }
 
-    return deleted;
+    return { id: result.id };
   }
 }

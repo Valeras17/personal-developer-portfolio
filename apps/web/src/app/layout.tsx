@@ -19,35 +19,41 @@ const ibmPlexSans = IBM_Plex_Sans({
   display: "swap",
 });
 
+export const dynamic = "force-dynamic";
+
 export const viewport: Viewport = {
   themeColor: "#f8fafc",
 };
 
-export const metadata: Metadata = {
-  metadataBase: new URL(getPublicSiteUrl()),
-  applicationName: DEFAULT_SITE_NAME,
-  title: {
-    default: DEFAULT_SITE_NAME,
-    template: `%s | ${DEFAULT_SITE_NAME}`,
-  },
-  description: DEFAULT_SITE_DESCRIPTION,
-  openGraph: {
-    type: "website",
-    locale: SITE_LOCALE,
-    siteName: DEFAULT_SITE_NAME,
-    title: DEFAULT_SITE_NAME,
+export function generateMetadata(): Metadata {
+  const siteOrigin = getPublicSiteUrl();
+  return {
+    metadataBase: new URL(siteOrigin),
+    applicationName: DEFAULT_SITE_NAME,
+    title: {
+      default: DEFAULT_SITE_NAME,
+      template: `%s | ${DEFAULT_SITE_NAME}`,
+    },
     description: DEFAULT_SITE_DESCRIPTION,
-  },
-  twitter: {
-    card: "summary",
-    title: DEFAULT_SITE_NAME,
-    description: DEFAULT_SITE_DESCRIPTION,
-  },
-  robots: {
-    index: true,
-    follow: true,
-  },
-};
+    openGraph: {
+      type: "website",
+      locale: SITE_LOCALE,
+      url: `${siteOrigin}/`,
+      siteName: DEFAULT_SITE_NAME,
+      title: DEFAULT_SITE_NAME,
+      description: DEFAULT_SITE_DESCRIPTION,
+    },
+    twitter: {
+      card: "summary",
+      title: DEFAULT_SITE_NAME,
+      description: DEFAULT_SITE_DESCRIPTION,
+    },
+    robots: {
+      index: true,
+      follow: true,
+    },
+  };
+}
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

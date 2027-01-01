@@ -420,4 +420,120 @@ describeDb("Content API: Profile, About, SEO & Skills (Supertest + PostgreSQL 18
     expect(adminList.status).toBe(200);
     expect(adminList.body.skills).toHaveLength(2);
   });
+
+  it("enforces server-side media kind validation for ogImageMediaId and activeCvMediaId (BUG-003)", async () => {
+    const app = makeApp();
+    const auth = await loginOwner(app);
+
+    const [imgAsset, videoAsset, docAsset, cvAsset] = await handle.db
+      .insert(mediaAssets)
+      .values([
+        {
+          kind: "image",
+          storageKey: "image/11111111-1111-4111-8111-111111111111.png",
+          originalFilename: "og.png",
+          mimeType: "image/png",
+          sizeBytes: 1000,
+        },
+        {
+          kind: "video",
+          storageKey: "video/22222222-2222-4222-8222-222222222222.mp4",
+          originalFilename: "demo.mp4",
+          mimeType: "video/mp4",
+          sizeBytes: 5000,
+        },
+        {
+          kind: "document",
+          storageKey: "document/33333333-3333-4333-8333-333333333333.pdf",
+          originalFilename: "deck.pdf",
+          mimeType: "application/pdf",
+          sizeBytes: 2000,
+        },
+        {
+          kind: "cv",
+          storageKey: "cv/44444444-4444-4444-8444-444444444444.pdf",
+          originalFilename: "resume.pdf",
+          mimeType: "application/pdf",
+          sizeBytes: 3000,
+        },
+      ])
+      .returning();
+
+    const baseProfile = {
+      fullName: "Valera Engineer",
+      headline: "Full-Stack Developer",
+      shortSummary: "Builds dependable web applications.",
+      contactEmail: "valera@example.com",
+    };
+
+    // PUT /api/admin/profile rejects non-image OG and non-cv active CV
+    for (const wrongOg of [videoAsset!, docAsset!, cvAsset!]) {
+      const res = await request(app)
+        .put("/api/admin/profile")
+        .set("Cookie", auth.cookie)
+        .set("X-CSRF-Token", auth.csrfToken)
+        .send({ ...baseProfile, ogImageMediaId: wrongOg.id });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("INVALID_MEDIA_KIND");
+    }
+
+    for (const wrongCv of [imgAsset!, videoAsset!, docAsset!]) {
+      const res = await request(app)
+        .put("/api/admin/profile")
+        .set("Cookie", auth.cookie)
+        .set("X-CSRF-Token", auth.csrfToken)
+        .send({ ...baseProfile, activeCvMediaId: wrongCv.id });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("INVALID_MEDIA_KIND");
+    }
+
+    // Valid matching kinds succeed on PUT
+    const okPut = await request(app)
+      .put("/api/admin/profile")
+      .set("Cookie", auth.cookie)
+      .set("X-CSRF-Token", auth.csrfToken)
+      .send({
+        ...baseProfile,
+        ogImageMediaId: imgAsset!.id,
+        activeCvMediaId: cvAsset!.id,
+      });
+    expect(okPut.status).toBe(200);
+    expect(okPut.body.profile.ogImageMediaId).toBe(imgAsset!.id);
+    expect(okPut.body.profile.activeCvMediaId).toBe(cvAsset!.id);
+
+    // PATCH /api/admin/profile rejects mismatched kinds
+    const badPatchOg = await request(app)
+      .patch("/api/admin/profile")
+      .set("Cookie", auth.cookie)
+      .set("X-CSRF-Token", auth.csrfToken)
+      .send({ ogImageMediaId: cvAsset!.id });
+    expect(badPatchOg.status).toBe(400);
+    expect(badPatchOg.body.error.code).toBe("INVALID_MEDIA_KIND");
+
+    const badPatchCv = await request(app)
+      .patch("/api/admin/profile")
+      .set("Cookie", auth.cookie)
+      .set("X-CSRF-Token", auth.csrfToken)
+      .send({ activeCvMediaId: docAsset!.id });
+    expect(badPatchCv.status).toBe(400);
+    expect(badPatchCv.body.error.code).toBe("INVALID_MEDIA_KIND");
+
+    // PATCH /api/admin/seo rejects non-image OG and accepts image or null
+    const badSeoOg = await request(app)
+      .patch("/api/admin/seo")
+      .set("Cookie", auth.cookie)
+      .set("X-CSRF-Token", auth.csrfToken)
+      .send({ ogImageMediaId: videoAsset!.id });
+    expect(badSeoOg.status).toBe(400);
+    expect(badSeoOg.body.error.code).toBe("INVALID_MEDIA_KIND");
+
+    const clearRes = await request(app)
+      .patch("/api/admin/profile")
+      .set("Cookie", auth.cookie)
+      .set("X-CSRF-Token", auth.csrfToken)
+      .send({ ogImageMediaId: null, activeCvMediaId: null });
+    expect(clearRes.status).toBe(200);
+    expect(clearRes.body.profile.ogImageMediaId).toBeNull();
+    expect(clearRes.body.profile.activeCvMediaId).toBeNull();
+  });
 });

@@ -12,7 +12,7 @@ import {
   patchAdminProfile,
   uploadAdminCv,
 } from "@/lib/admin-content-api";
-import { formatFileSize } from "@/lib/public-api";
+import { formatFileSize } from "@/lib/format";
 import { useAdminAuth } from "./AdminAuthContext";
 
 export function AdminCvView() {
