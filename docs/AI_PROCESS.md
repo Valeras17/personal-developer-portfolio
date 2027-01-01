@@ -192,6 +192,14 @@ This log records concrete per-task Skill searches, applications, and justified n
 - **Outcome & application:** **Applied `web-design-studio` checklists & script** strictly anchored to `docs/PROJECT_SPEC.md` §5 pure CSS tokens (no Tailwind / no `create-next-app`): 2-color inline SVG favicon (`icon.svg` + `favicon.ico`), hero drafting grid & metadata bar, refined empty-state wash & project-card hover lift, `27/27` text pairs + `3/3` border pairs passing `check_contrast.py`, and `0` hardcoded colors in `globals.css`.
 - **Limitations:** Remaining Desktop `/cv` total CLS (`0.121`) originates strictly inside Chromium's built-in PDF viewer `<iframe>` plugin (`cumulativeLayoutShiftMainFrame = 0.000`).
 
+#### 2027-01-02 — Stage 8E (Final Phase 8 Live Deploy, Lighthouse, Real-Device Mobile QA & `T8.4` Sign-Off)
+
+- **Technical domain:** Production ARM64 deploy verification, live Lighthouse 13.9.1 audits, real-device Android Chrome mobile QA (ARTEMIS + ADB/UIAutomator2), Excel QA workbook reporting (`openpyxl`), and official course `docs/QA_REPORT.md` authoring.
+- **Sources searched:** Local/built-in `<skills>` inventory, previously audited external Skills catalog (§3.2), and global `~/.gemini/config/skills/` (no new third-party dependencies or framework APIs added in Stage 8E).
+- **Candidates inspected:** Reused previously audited `web-quality-audit` (`addyosmani/web-quality-skills`) and `xlsx` (`anthropics/skills/skills/xlsx/SKILL.md`); no new external `SKILL.md` installation required.
+- **Outcome & application:** **Applied `web-quality-audit` methodology** (Stage 8C live vs Stage 8D local compiled vs Stage 8E live Lighthouse matrix separating application metrics from the 5.4 MB uncompressed test photo and `LIM-003` Quick Tunnel header) and **`xlsx` preservation rules** (copied pristine template -> filled `QA_Cycle_002_Phase8_Final_SignOff.xlsx` via `uv run --with openpyxl`, verified template SHA-256 and all `31/31` formula strings intact). **Not selected (new):** No new Marketplace plugins or third-party Skills needed because Stage 8E performed execution/reporting over already-built artifacts using existing verified tools (`deploy-to-phone.ps1`, Lighthouse CLI, ARTEMIS MCP, ADB, `ffmpeg`, `openpyxl`).
+- **Limitations:** ARTEMIS Pro hit transient Gemini `429`/`503` retries and Flash hit the free-tier daily quota (`20 req/day` on `gemini-3.6-flash`); flows 5–7 were completed on the same Realme GT Neo 3 via ADB/UIAutomator2 with visual inspection of all `12` screenshots. No new library APIs introduced so no additional Context7 query was required.
+
 ---
 
 ## 4. Context7 Documentation Verification Log

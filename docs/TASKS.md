@@ -1,7 +1,7 @@
 # Development Execution Plan — Personal Developer Portfolio
 
-**Project Status:** `IN PROGRESS — PHASE 8 (T8.1 COMPLETE; T8.2 IN PROGRESS)`  
-**Active Task:** `T8.2 — Lighthouse / Chrome DevTools audits (Stage 8C)`
+**Project Status:** `IN PROGRESS — PHASE 8 COMPLETE; PHASE 9 NEXT (T9.1 NOT STARTED)`  
+**Active Task:** `None — Phase 8 complete (T9.1 not started)`
 
 > **Checkbox Legend:**
 >
@@ -228,20 +228,22 @@
   - **Verified (2027-01-01, Stage 8A + 8B):** Fixed `BUG-002` (orphan media cleanup + `MEDIA_IN_USE` on project delete), `BUG-003` (server-side `media.kind` validation in `ContentService`), `BUG-004` (`/cv` Download PDF + Open in new tab controls), and `BUG-005` (runtime `metadataBase` + `PUBLIC_SITE_URL_FILE` propagation without trusting `Host` headers).
   - **Checks:** `165/165` executed tests passed (`@portfolio/shared` `5/5`, `@portfolio/web` `85/85`, `@portfolio/api` `70/70` + 1 optional Atlas skipped on live Docker PG 18 `portfolio_test`, Playwright E2E `5/5` incl. real PNG/MP4/PDF upload, orphan cleanup, HTTP `206` Range, `/cv` download, responsive `1440×900`/`390×844`, and 10 screenshots). Deploy bundle hygiene gate confirmed `0` Playwright/native binaries. Saved `Unit_Test_Cycle_001`, `Unit_Test_Cycle_002`, and `QA_Cycle_001_Functional_And_E2E.xlsx` preserving template SHA-256 and all formulas/DVs/CF. Phone redeploy completed in Stage 8C.
 
-- [ ] **T8.2 — `[IN PROGRESS]` Lighthouse / Chrome DevTools audits across 4 mandatory categories**
+- [x] **T8.2 — Lighthouse / Chrome DevTools audits across 4 mandatory categories**
 
   Audit **Performance**, **Accessibility**, **Best Practices**, and **SEO**; fix defects and re-verify.
 
-  - **Stage 8C Baseline (2027-01-01):** Completed 10 live Lighthouse 13.9.1 Desktop + Mobile audits on `/`, `/projects`, `/projects/test`, `/cv`, and `/contact` plus `check_contrast.py`, saved under `.local-data/qa-lighthouse/stage-8c/`. Logged `BUG-006..BUG-010` for Stage 8D fixes and re-verification; documented `LIM-003` (Quick Tunnel `X-Robots-Tag: none`).
-  - **Stage 8D Local Fixes & Polish (2027-01-02):** Fixed `BUG-006..BUG-010` locally and applied Blueprint Light polish (`check_contrast.py`: 27/27 text + 3/3 borders PASS, `0` hardcoded colors in `globals.css`). Full suites passed (`169/169` incl. Playwright E2E `5/5`). Local compiled Lighthouse scored `100/100/100/100` on 7/8 runs (`desktop-cv` `96/100/100/100`, `mainFrame CLS = 0.000`). Live Realme GT Neo 3 re-verification scheduled for Stage 8E.
+  - **Verified (2027-01-02, Stages 8C–8E):** Completed baseline (Stage 8C live), local compiled post-fix (Stage 8D), and final live Realme GT Neo 3 (Stage 8E) Lighthouse `13.9.1` audits across `/`, `/projects`, `/projects/test`, `/cv`, and `/contact` (`Desktop` & `Mobile`).
+  - **Final Live Results (Stage 8E):** **Best Practices `100`** on all `10/10` runs (`BUG-006` fixed), **Accessibility `100`** on all `10/10` runs (`27/27` text & `3/3` border pairs pass `check_contrast.py`), `unsized-images = 1`, `meta-description = 1` (`/cv` live SEO `54 -> 66`, matching `/` & `/contact`; local compiled SEO **`100`** w/o `LIM-003`), `cumulativeLayoutShiftMainFrame = 0.000` (Desktop `/cv` `P 89 -> 96`, Mobile `93 -> 100`), local compiled **`100/100/100/100`** on `7/8` runs. Live `/projects` Mobile LCP (`28.0–28.1 s`) reflects the uncompressed `5.4 MB` test photo over Quick Tunnel (local Mobile LCP `0.9 s`). Raw reports saved under `.local-data/qa-lighthouse/stage-{8c,8d,8e}/`.
 
-- [ ] **T8.3 — Agentic Browsing QA and ARTEMIS real-device mobile verification**
+- [x] **T8.3 — Agentic Browsing QA and ARTEMIS real-device mobile verification**
 
   Execute AI browser agent walkthrough over public flows and real-device verification on Realme GT Neo 3.
 
-  - **Partial Status (2027-01-01):** Agentic Browsing walkthrough completed via Playwright Chromium `ariaSnapshot` fallback across 7 live routes with screenshots in `.local-data/qa-screenshots/stage-8c-agentic/` after the built-in `browser` subagent hit `LIM-002`. ARTEMIS real-device Chrome QA is blocked by `LIM-004` (phone screen locked, `is_locked: true`).
+  - **Verified (2027-01-02):** Agentic Browsing walkthrough completed via Playwright Chromium `ariaSnapshot` across all `7` public routes (`0` console/page/network errors, screenshots & `agentic-report.json` in `.local-data/qa-screenshots/stage-8c-agentic/`; surfaced `/about` CTA inconsistency fixed in `BUG-010`). Real-device Android 14 Chrome verification completed on unlocked **Realme GT Neo 3 (`RCFU5L7D6LNF6LKB`)**: ARTEMIS Pro (`394fdb44-9c43-48f0-aa16-cb3a15aad261`) verified flows 1–4 (`/`, Menu drawer, `/about`, `/skills`, `/projects` filter), and after ARTEMIS Flash (`a6e61f77-98cb-428f-9662-b47e9abc1535`) hit the Gemini API free-tier daily quota (`20 req/day`), ADB/UIAutomator2 completed flows 5–7 (`/projects/test` gallery/lightbox/video playback, `/cv` PDF iframe fallback + Download/Open buttons, `/contact` empty validation + sticky-header clearance). All `12` screenshots visually inspected in `.local-data/qa-screenshots/stage-8e-artemis/`; `0` mobile defects.
 
-- [ ] **T8.4** — Produce complete evidence-backed `docs/QA_REPORT.md`.
+- [x] **T8.4 — Produce complete evidence-backed `docs/QA_REPORT.md` and Phase 8 sign-off artifacts**
+
+  - **Verified (2027-01-02):** Executed final regression suite (`169/169` executed automated tests, `0` regressions; `docs/qa/unit-tests/Unit_Test_Cycle_003_Phase8_SignOff.md`), created `docs/qa/reports/QA_Cycle_002_Phase8_Final_SignOff.xlsx` from untouched template (SHA-256 `C1D12FC260223F2FA1E7BEE3955A9AA1228BD26484A72499CB753785AF688715`, `31/31` formulas identical, `100%` valid dropdowns, `CONDITIONAL GO` pending Phases 9–10), and authored official course submission `docs/QA_REPORT.md` covering Functional QA, all 5 mandatory graded categories, and real-device mobile QA with all 10 required fields per category. Phase 8 complete.
 
 ---
 
