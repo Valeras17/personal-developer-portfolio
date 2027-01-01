@@ -6,3 +6,5 @@ package-lock.json
 .local-data
 .agents
 apps/api/drizzle
+playwright-report
+test-results

@@ -9,6 +9,8 @@ export default tseslint.config(
       "**/.next/**",
       "**/coverage/**",
       ".agents/hooks/**",
+      "playwright-report/**",
+      "test-results/**",
     ],
   },
   js.configs.recommended,

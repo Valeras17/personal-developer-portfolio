@@ -84,7 +84,28 @@ For every specialized technical task (e.g., UI/UX, React/Next.js, Express, Postg
 
 - **Evidence-based completion:** Never mark a task complete merely because code was written. Run typecheck, lint, unit/integration/E2E tests, or runtime verification as required by the task's acceptance criteria. Never fabricate test results.
 - **Code quality:** Keep modules focused, strongly typed (no `any` leaks at boundaries), and formatted with Prettier + checked with ESLint. Never leak internal error stack traces to public API responses.
-- **Documentation hygiene:** Maintain only the approved documentation set (`AGENTS.md`, `README.md`, `docs/{PROJECT_SPEC,ARCHITECTURE,TASKS,BUGS,BACKLOG,DEPLOYMENT,AI_PROCESS}.md`, and `docs/QA_REPORT.md` in Phase 8). Keep documents accurate and avoid duplicates.
+- **Documentation hygiene:** Maintain only the approved documentation set (`AGENTS.md`, `README.md`, `docs/{PROJECT_SPEC,ARCHITECTURE,TASKS,BUGS,BACKLOG,DEPLOYMENT,AI_PROCESS}.md`, `docs/QA_REPORT.md` in Phase 8, and structured QA cycle artifacts under `docs/qa/`). Keep documents accurate and avoid duplicates.
+
+### 6.1 Permanent QA Documentation & Template Governance
+
+- **Directory layout (`docs/qa/`):**
+  - `docs/qa/templates/` — read-only original QA templates (including `03_STP_STR_Release_Template.xlsx`).
+  - `docs/qa/reports/` — single flat directory (no nested per-cycle subfolders) for all filled QA cycle Excel workbooks.
+  - `docs/qa/unit-tests/` — single flat directory for milestone unit & integration test cycle reports in Markdown, synchronized with QA cycles rather than generated on every ad-hoc test run.
+- **Read-only template rule:** **Never modify any original template inside `docs/qa/templates/`.** Always copy the template into `docs/qa/reports/` first and edit only the copy.
+- **Sequential naming convention:**
+  - QA cycle workbooks: `docs/qa/reports/QA_Cycle_001_<scope>.xlsx`, `QA_Cycle_002_<scope>.xlsx`, etc.
+  - Milestone unit/integration test reports: `docs/qa/unit-tests/Unit_Test_Cycle_001_<scope>.md`, `Unit_Test_Cycle_002_<scope>.md`, etc.
+- **Strict truthfulness rule:** Never fabricate test results, defect counts, coverage, or sign-offs. Unexecuted checks must use the template's exact unexecuted value (`Not Run`, `Blocked`, `Pending`, or `N/A`, depending on the sheet).
+- **Template integrity & styling rules (`03_STP_STR_Release_Template.xlsx`):**
+  - Preserve all existing Excel formulas (`[Auto]` and `Total` cells), merged cells (always write values strictly to the top-left cell of a merged range), Data Validation dropdowns, and built-in Conditional Formatting rules. Never overwrite formula cells with hardcoded values and never manually color entire rows.
+  - Populate dropdown columns strictly with the template's exact allowed values so native status color-coding triggers automatically:
+    - `STP (Test Plan)`: Scope (`In Scope`, `Out of Scope`), Priority (`High`, `Medium`, `Low`), Gate Status (`Met`, `Not Met`, `Pending`).
+    - `RTM (Traceability)`: Priority (`Must`, `Should`, `Could`), Automated? (`Yes`, `Partial`, `No`), Execution Status (`Pass`, `Fail`, `Blocked`, `Not Run`).
+    - `STR (Test Report)`: Release Decision (`GO`, `CONDITIONAL GO`, `NO-GO`). Map defect counts from `docs/BUGS.md` and test counts from automated/manual suites while keeping all `[Auto]` and `Total` formulas intact.
+    - `Release Go-No-Go`: Status (`Done`, `In Progress`, `Blocked`, `N/A`).
+  - If extra custom summary cells outside built-in Conditional Formatting need status emphasis, style **status cells only** using the restrained palette: Green (`Pass`/`Done`/`Met`/`GO`), Red (`Fail`/`Not Met`/`NO-GO`/Critical), Yellow (`Blocked`/`Pending`/`CONDITIONAL GO`/Warning), Neutral gray (`Not Run`/`N/A`).
+- **Complementary QA layers & final report:** Unit tests, live API/DB integration tests, Playwright E2E, Lighthouse/Chrome DevTools, Agentic Browsing, and ARTEMIS real-device mobile verification complement one another — none replaces the others. `docs/QA_REPORT.md` (`T8.4`) remains the final course-submission QA summary referencing these cycle artifacts.
 
 ---
 

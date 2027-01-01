@@ -27,6 +27,10 @@ logs/
 *.tar.gz
 *.bundle
 
+# Playwright E2E artifacts
+playwright-report/
+test-results/
+
 # IDE & OS
 .DS_Store
 Thumbs.db
